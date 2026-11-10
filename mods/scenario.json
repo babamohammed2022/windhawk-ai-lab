@@ -1,0 +1,29 @@
+{
+  "modFile": "mods/active_mod.wh.cpp",
+  "restartExplorerOnLoad": false,
+  "warmupSeconds": 8,
+  "openTestWindows": true,
+  "settings": {
+    "searchMode": "box",
+    "combineButtons": "always",
+    "taskbarStyle": "acrylic",
+    "taskbarEdge": "bottom",
+    "smallTaskbarButtons": false,
+    "showTaskViewButton": true,
+    "showClockSeconds": false,
+    "previewMode": false
+  },
+  "actions": [
+    { "type": "move_start_button" },
+    { "type": "wait", "ms": 1200 },
+    { "type": "screenshot", "name": "03-hover-start-win10.png" },
+    { "type": "move", "x": 365, "y": -18 },
+    { "type": "wait", "ms": 1500 },
+    { "type": "screenshot", "name": "04-hover-app-thumbnail.png" },
+    { "type": "right_click_taskbar_empty" },
+    { "type": "wait", "ms": 1200 },
+    { "type": "screenshot", "name": "05-context-menu.png" },
+    { "type": "key_escape" },
+    { "type": "wait", "ms": 500 }
+  ]
+}

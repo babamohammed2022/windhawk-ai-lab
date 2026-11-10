@@ -1,0 +1,661 @@
+#!/usr/bin/env python3
+"""
+Windhawk AI Testbench Runner for GitHub Actions (windows-2025 / Windows 11 Build 26100).
+Compiles any Windhawk .wh.cpp mod with Windhawk's real Clang C++23 toolchain,
+injects it via Windhawk Portable into live explorer.exe / target apps, captures
+Wh_Log debug traces, checks Event Log crashes, executes UI interactions, and
+saves real PNG desktop screenshots + report.md for autonomous AI iteration.
+"""
+
+import configparser
+import ctypes
+from ctypes import wintypes
+import datetime
+import glob
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+RESULTS_DIR = os.path.join(REPO_ROOT, "results", "latest")
+WINDHAWK_DIR = r"C:\Windhawk"
+WINDHAWK_INSTALLER_CACHE = r"C:\WindhawkCache\windhawk_setup_offline.exe"
+
+
+def log(msg: str) -> None:
+    now = datetime.datetime.now().strftime("%H:%M:%S")
+    print(f"[{now}] {msg}", flush=True)
+
+
+def parse_windhawk_mod(source_text: str) -> dict:
+    """Extract @id, @name, @version, @include, @exclude, @architecture, @compilerOptions and default settings."""
+    meta = {
+        "id": "custom-ai-mod",
+        "name": "Custom AI Mod",
+        "version": "1.0.0",
+        "include": [],
+        "exclude": [],
+        "architecture": ["x86-64"],
+        "compilerOptions": "",
+        "defaultSettings": {},
+    }
+
+    m_block = re.search(r"//\s*==WindhawkMod==(.*?)//\s*==/WindhawkMod==", source_text, re.S)
+    if m_block:
+        arch_explicit = False
+        for raw_line in m_block.group(1).splitlines():
+            line = raw_line.strip()
+            m = re.match(r"^//\s*@([A-Za-z0-9_:-]+)\s+(.*)$", line)
+            if not m:
+                continue
+            key, val = m.group(1), m.group(2).strip()
+            if key == "id":
+                meta["id"] = val
+            elif key == "name":
+                meta["name"] = val
+            elif key == "version":
+                meta["version"] = val
+            elif key == "include":
+                meta["include"].append(val)
+            elif key == "exclude":
+                meta["exclude"].append(val)
+            elif key == "architecture":
+                if not arch_explicit:
+                    meta["architecture"] = []
+                    arch_explicit = True
+                meta["architecture"].append(val)
+            elif key == "compilerOptions":
+                meta["compilerOptions"] += (" " + val) if meta["compilerOptions"] else val
+
+    s_block = re.search(
+        r"//\s*==WindhawkModSettings==\s*/\*(.*?)\*/\s*//\s*==/WindhawkModSettings==",
+        source_text,
+        re.S,
+    )
+    if s_block:
+        for raw_line in s_block.group(1).splitlines():
+            m = re.match(r"^-\s+([A-Za-z0-9_]+):\s*(.+?)\s*$", raw_line)
+            if not m:
+                continue
+            s_key, s_val = m.group(1), m.group(2).strip()
+            if s_val.lower() == "true":
+                meta["defaultSettings"][s_key] = "1"
+            elif s_val.lower() == "false":
+                meta["defaultSettings"][s_key] = "0"
+            elif (s_val.startswith('"') and s_val.endswith('"')) or (
+                s_val.startswith("'") and s_val.endswith("'")
+            ):
+                meta["defaultSettings"][s_key] = s_val[1:-1]
+            else:
+                meta["defaultSettings"][s_key] = s_val
+
+    return meta
+
+
+def split_compiler_options(opt_str: str) -> list[str]:
+    if not opt_str.strip():
+        return []
+    return shlex.split(opt_str, posix=True)
+
+
+def version_to_hex(ver_str: str) -> str:
+    nums = [int(x) for x in re.findall(r"\d+", ver_str)[:3]]
+    while len(nums) < 3:
+        nums.append(0)
+    return f"0x{nums[0]:02x}{nums[1]:02x}{nums[2]:02x}00"
+
+
+# --- Windows Desktop & Input Helpers (only called on Windows) ---
+
+def init_dpi_awareness() -> None:
+    if os.name != "nt":
+        return
+    try:
+        ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))  # PerMonitorV2
+    except Exception:
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
+def get_screen_size() -> tuple[int, int]:
+    user32 = ctypes.windll.user32
+    return int(user32.GetSystemMetrics(0)), int(user32.GetSystemMetrics(1))
+
+
+def take_screenshot(out_path: str) -> bool:
+    """Capture full screen via CopyFromScreen, with automatic DWM PrintWindow fallback if session is headless."""
+    ps_code = f"""
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$winApi = @'
+using System;
+using System.Runtime.InteropServices;
+public class WinCap {{
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)] public struct RECT {{ public int Left, Top, Right, Bottom; }}
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
+    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+    [DllImport("user32.dll")] public static extern IntPtr GetTopWindow(IntPtr hWnd);
+}}
+'@
+Add-Type -TypeDefinition $winApi -ErrorAction SilentlyContinue | Out-Null
+try {{ [WinCap]::SetProcessDPIAware() | Out-Null }} catch {{}}
+
+$bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+if ($bounds.Width -le 0 -or $bounds.Height -le 0) {{
+    $bounds = New-Object System.Drawing.Rectangle(0, 0, 1920, 1080)
+}}
+$bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.Clear([System.Drawing.Color]::FromArgb(255, 24, 32, 44))
+
+$copied = $false
+try {{
+    $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+    $copied = $true
+}} catch {{
+    $copied = $false
+}}
+
+if (-not $copied) {{
+    # Headless fallback: composite all visible top-level windows in Z-order bottom-to-top via PrintWindow(PW_RENDERFULLCONTENT=2)
+    $hwnds = New-Object System.Collections.Generic.List[IntPtr]
+    $cb = [WinCap+EnumWindowsProc]{{
+        param($h, $l)
+        if ([WinCap]::IsWindowVisible($h)) {{ $hwnds.Add($h) }}
+        return $true
+    }}
+    [WinCap]::EnumWindows($cb, [IntPtr]::Zero) | Out-Null
+    for ($i = $hwnds.Count - 1; $i -ge 0; $i--) {{
+        $h = $hwnds[$i]
+        $rc = New-Object WinCap+RECT
+        if ([WinCap]::GetWindowRect($h, [ref]$rc)) {{
+            $w = $rc.Right - $rc.Left
+            $ht = $rc.Bottom - $rc.Top
+            if ($w -gt 4 -and $ht -gt 4 -and $w -le 4096 -and $ht -le 4096) {{
+                $wbmp = New-Object System.Drawing.Bitmap $w, $ht
+                $wg = [System.Drawing.Graphics]::FromImage($wbmp)
+                $hdc = $wg.GetHdc()
+                $ok = [WinCap]::PrintWindow($h, $hdc, 2)
+                $wg.ReleaseHdc($hdc)
+                if ($ok) {{ $g.DrawImage($wbmp, $rc.Left, $rc.Top) }}
+                $wg.Dispose()
+                $wbmp.Dispose()
+            }}
+        }}
+    }}
+}}
+
+try {{
+    $cur = [System.Windows.Forms.Cursor]::Position
+    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(220, 255, 60, 60), 2)
+    $g.DrawEllipse($pen, $cur.X - 6, $cur.Y - 6, 12, 12)
+    $pen.Dispose()
+}} catch {{}}
+
+$bmp.Save('{out_path.replace("'", "''")}', [System.Drawing.Imaging.ImageFormat]::Png)
+$g.Dispose()
+$bmp.Dispose()
+"""
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps_code], capture_output=True, text=True)
+    if r.returncode != 0:
+        log(f"Screenshot warning ({os.path.basename(out_path)}): {r.stderr.strip()}")
+        return False
+    return os.path.isfile(out_path)
+
+
+def enum_tray_windows() -> list[dict]:
+    """Inspect all top-level Shell_TrayWnd and SecondaryTrayWnd windows (owner PID, visibility, rect)."""
+    user32 = ctypes.windll.user32
+    results = []
+
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        cls_buf = ctypes.create_unicode_buffer(128)
+        user32.GetClassNameW(hwnd, cls_buf, 128)
+        cls_name = cls_buf.value
+        if cls_name in ("Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+            pid = wintypes.DWORD(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            rc = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rc))
+            vis = bool(user32.IsWindowVisible(hwnd))
+            results.append(
+                {
+                    "hwnd": hex(hwnd),
+                    "class": cls_name,
+                    "pid": pid.value,
+                    "visible": vis,
+                    "rect": [rc.left, rc.top, rc.right, rc.bottom],
+                    "size": [rc.right - rc.left, rc.bottom - rc.top],
+                }
+            )
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(cb), 0)
+    return results
+
+
+def ensure_explorer_desktop() -> None:
+    """Make sure explorer.exe and Shell_TrayWnd are active in the interactive session."""
+    trays = enum_tray_windows()
+    if not trays:
+        log("Shell_TrayWnd not found yet; starting explorer.exe...")
+        subprocess.Popen(["explorer.exe"])
+        for _ in range(30):
+            time.sleep(0.5)
+            if enum_tray_windows():
+                break
+    time.sleep(2.0)
+
+
+def mouse_move(x: int, y: int) -> None:
+    ctypes.windll.user32.SetCursorPos(int(x), int(y))
+
+
+def mouse_click(x: int, y: int, right: bool = False) -> None:
+    user32 = ctypes.windll.user32
+    user32.SetCursorPos(int(x), int(y))
+    time.sleep(0.15)
+    down = 0x0008 if right else 0x0002
+    up = 0x0010 if right else 0x0004
+    user32.mouse_event(down, 0, 0, 0, 0)
+    time.sleep(0.08)
+    user32.mouse_event(up, 0, 0, 0, 0)
+
+
+def tap_key(vk: int) -> None:
+    user32 = ctypes.windll.user32
+    user32.keybd_event(vk, 0, 0, 0)
+    time.sleep(0.06)
+    user32.keybd_event(vk, 0, 0x0002, 0)
+
+
+def ensure_windhawk_installed() -> dict:
+    """Download & silently install Windhawk Portable (/S /PORTABLE) if not present."""
+    if not os.path.isfile(os.path.join(WINDHAWK_DIR, "windhawk.exe")):
+        os.makedirs(os.path.dirname(WINDHAWK_INSTALLER_CACHE), exist_ok=True)
+        if not os.path.isfile(WINDHAWK_INSTALLER_CACHE):
+            log("Fetching latest Windhawk offline installer URL from GitHub...")
+            req = urllib.request.Request(
+                "https://api.github.com/repos/ramensoftware/windhawk/releases/latest",
+                headers={"User-Agent": "Windhawk-AI-Lab/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                rel = json.loads(resp.read().decode("utf-8"))
+            dl_url = None
+            for asset in rel.get("assets", []):
+                if asset["name"] == "windhawk_setup_offline.exe":
+                    dl_url = asset["browser_download_url"]
+                    break
+            if not dl_url:
+                dl_url = "https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup_offline.exe"
+            log(f"Downloading {dl_url} ...")
+            urllib.request.urlretrieve(dl_url, WINDHAWK_INSTALLER_CACHE)
+
+        log(f"Installing Windhawk Portable to {WINDHAWK_DIR} ...")
+        subprocess.run(
+            [WINDHAWK_INSTALLER_CACHE, "/S", "/PORTABLE", f"/D={WINDHAWK_DIR}"],
+            check=True,
+        )
+
+    engine_inis = glob.glob(os.path.join(WINDHAWK_DIR, "**", "engine.ini"), recursive=True)
+    clangs = glob.glob(os.path.join(WINDHAWK_DIR, "**", "clang++.exe"), recursive=True)
+    if not engine_inis or not clangs:
+        raise RuntimeError("Windhawk Portable install incomplete: engine.ini or clang++.exe missing")
+
+    engine_ini = engine_inis[0]
+    engine_dir = os.path.dirname(engine_ini)
+    engine_ver = os.path.basename(engine_dir)
+
+    cfg = configparser.ConfigParser()
+    cfg.read(engine_ini, encoding="utf-8-sig")
+    rel_appdata = cfg.get("Storage", "AppDataPath", fallback=r"..\..\Data\Engine")
+    engine_appdata = os.path.normpath(os.path.join(engine_dir, rel_appdata))
+
+    clang_exe = clangs[0]
+    compiler_dir = os.path.abspath(os.path.join(os.path.dirname(clang_exe), ".."))
+
+    return {
+        "windhawk_exe": os.path.join(WINDHAWK_DIR, "windhawk.exe"),
+        "clang_exe": clang_exe,
+        "compiler_dir": compiler_dir,
+        "engine_dir": engine_dir,
+        "engine_ver": engine_ver,
+        "engine_appdata": engine_appdata,
+    }
+
+
+def compile_dbgcapture(clang_exe: str, compiler_dir: str) -> str:
+    src = os.path.join(REPO_ROOT, "ci", "dbgcapture.cpp")
+    out_exe = os.path.join(REPO_ROOT, "ci", "dbgcapture.exe")
+    subprocess.run(
+        [clang_exe, "-O2", "-municode", src, "-o", out_exe, "-ladvapi32"],
+        cwd=compiler_dir,
+        check=True,
+    )
+    return out_exe
+
+
+def compile_mod_dll(wh: dict, meta: dict, mod_path: str, dll_out_path: str) -> tuple[bool, str]:
+    os.makedirs(os.path.dirname(dll_out_path), exist_ok=True)
+    windhawk_lib = os.path.join(wh["engine_dir"], "64", "windhawk.lib")
+    wh_ver_hex = version_to_hex(wh["engine_ver"])
+
+    mod_id_esc = meta["id"].replace("\\", "\\\\").replace('"', '\\"')
+    ver_esc = meta["version"].replace("\\", "\\\\").replace('"', '\\"')
+
+    args = [
+        wh["clang_exe"],
+        "-std=c++23",
+        "-O2",
+        "-ffp-exception-behavior=maytrap",
+        "-mguard=cf-nochecks",
+        "-shared",
+        "-DUNICODE",
+        "-D_UNICODE",
+        "-Wno-unneeded-internal-declaration",
+        "-Wno-deprecated-declarations",
+        "-DWINVER=0x0A00",
+        "-D_WIN32_WINNT=0x0A00",
+        "-D_WIN32_IE=0x0A00",
+        "-DNTDDI_VERSION=0x0A000008",
+        "-D__USE_MINGW_ANSI_STDIO=0",
+        "-DWH_MOD",
+        f'-DWH_MOD_ID=L"{mod_id_esc}"',
+        f'-DWH_MOD_VERSION=L"{ver_esc}"',
+        f"-DWH_WINDHAWK_VERSION={wh_ver_hex}",
+        windhawk_lib,
+        "-x",
+        "c++",
+        os.path.abspath(mod_path),
+        "-include",
+        "windhawk_api.h",
+        "-target",
+        "x86_64-w64-mingw32",
+        "-Wl,--export-all-symbols",
+        "-o",
+        dll_out_path,
+    ]
+    args.extend(split_compiler_options(meta["compilerOptions"]))
+
+    log(f"Compiling {mod_path} -> {os.path.basename(dll_out_path)} ...")
+    proc = subprocess.run(args, cwd=wh["compiler_dir"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    combined = (proc.stdout + "\n" + proc.stderr).strip()
+    ok = (proc.returncode == 0) and os.path.isfile(dll_out_path)
+    return ok, combined
+
+
+def write_portable_mod_ini(wh: dict, meta: dict, dll_name: str, overrides: dict) -> str:
+    appdata = wh["engine_appdata"]
+    mods_dir = os.path.join(appdata, "Mods")
+    os.makedirs(mods_dir, exist_ok=True)
+
+    # Enable verbose engine logging in settings.ini
+    eng_settings_ini = os.path.join(appdata, "settings.ini")
+    with open(eng_settings_ini, "w", encoding="utf-8") as f:
+        f.write("[Settings]\nLoggingVerbosity=2\n")
+
+    merged_settings = dict(meta["defaultSettings"])
+    for k, v in (overrides or {}).items():
+        if isinstance(v, bool):
+            merged_settings[k] = "1" if v else "0"
+        else:
+            merged_settings[k] = str(v)
+
+    ini_path = os.path.join(mods_dir, f"{meta['id']}.ini")
+    lines = [
+        "[Mod]",
+        f"LibraryFileName={dll_name}",
+        "Disabled=0",
+        "LoggingEnabled=1",
+        "DebugLoggingEnabled=1",
+        f"Architecture={'|'.join(meta['architecture'])}",
+        f"Include={'|'.join(meta['include'])}",
+        f"Exclude={'|'.join(meta['exclude'])}",
+        f"Version={meta['version']}",
+        f"SettingsChangeTime={int(time.time())}",
+        "",
+        "[Settings]",
+    ]
+    for k, v in merged_settings.items():
+        lines.append(f"{k}={v}")
+
+    with open(ini_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return ini_path
+
+
+def query_recent_crashes(since_dt: datetime.datetime) -> str:
+    iso = since_dt.strftime("%Y-%m-%dT%H:%M:%S")
+    ps = f"""
+$start = [datetime]::Parse('{iso}')
+$events = Get-WinEvent -FilterHashtable @{{LogName='Application'; Id=@(1000,1001,1002); StartTime=$start}} -ErrorAction SilentlyContinue
+if ($events) {{
+    $events | Select-Object TimeCreated, Id, ProviderName, Message | Format-List | Out-String -Width 200
+}}
+"""
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_taken: list[str]) -> None:
+    for step in actions:
+        kind = step.get("type", "")
+        if kind == "wait":
+            time.sleep(step.get("ms", 1000) / 1000.0)
+        elif kind == "move_taskbar_center":
+            mouse_move(screen_w // 2, screen_h - 18)
+        elif kind == "move_start_button":
+            mouse_move(24, screen_h - 18)
+        elif kind == "click_start_button":
+            mouse_click(24, screen_h - 18, right=False)
+        elif kind == "right_click_taskbar_empty":
+            mouse_click(int(screen_w * 0.72), screen_h - 18, right=True)
+        elif kind == "move":
+            rx = step.get("x", 100)
+            ry = step.get("y", 100)
+            mouse_move(screen_w + rx if rx < 0 else rx, screen_h + ry if ry < 0 else ry)
+        elif kind == "click":
+            rx = step.get("x", 100)
+            ry = step.get("y", 100)
+            mouse_click(
+                screen_w + rx if rx < 0 else rx,
+                screen_h + ry if ry < 0 else ry,
+                right=bool(step.get("right", False)),
+            )
+        elif kind == "key_escape":
+            tap_key(0x1B)
+        elif kind == "screenshot":
+            name = step.get("name", f"extra-{len(screenshots_taken)+1}.png")
+            out = os.path.join(RESULTS_DIR, name)
+            if take_screenshot(out):
+                screenshots_taken.append(name)
+
+
+def main() -> int:
+    os.makedirs(RESULTS_DIR, exist_ok=True)
+    for old in glob.glob(os.path.join(RESULTS_DIR, "*")):
+        if os.path.isfile(old):
+            os.remove(old)
+
+    scenario_path = os.path.join(REPO_ROOT, "mods", "scenario.json")
+    with open(scenario_path, "r", encoding="utf-8") as f:
+        scenario = json.load(f)
+
+    mod_rel = scenario.get("modFile", "mods/active_mod.wh.cpp")
+    mod_path = os.path.join(REPO_ROOT, mod_rel)
+    with open(mod_path, "r", encoding="utf-8", errors="replace") as f:
+        source_text = f.read()
+
+    meta = parse_windhawk_mod(source_text)
+    log(f"Loaded mod metadata: id={meta['id']} version={meta['version']} include={meta['include']}")
+
+    if os.name != "nt":
+        log("Local syntax/parser dry-run on non-Windows completed successfully.")
+        print(json.dumps(meta, indent=2))
+        return 0
+
+    init_dpi_awareness()
+    start_time = datetime.datetime.now()
+    ensure_explorer_desktop()
+    screen_w, screen_h = get_screen_size()
+    os_ver = subprocess.check_output(["cmd", "/c", "ver"], text=True).strip()
+    log(f"Interactive desktop ready: {screen_w}x{screen_h} on {os_ver}")
+
+    wh = ensure_windhawk_installed()
+    dll_name = f"{meta['id']}_{meta['version']}_100001.dll"
+    dll_path = os.path.join(wh["engine_appdata"], "Mods", "64", dll_name)
+
+    compile_ok, compile_log = compile_mod_dll(wh, meta, mod_path, dll_path)
+    with open(os.path.join(RESULTS_DIR, "compile.log"), "w", encoding="utf-8") as f:
+        f.write(compile_log + "\n")
+
+    if not compile_ok:
+        log("COMPILATION FAILED! Writing report.md so the AI agent can inspect the compiler errors.")
+        report = [
+            f"# Windhawk AI Testbench Report — `{meta['id']}`",
+            "",
+            "- **Status:** ❌ `COMPILE_FAILED`",
+            f"- **Timestamp (UTC):** `{datetime.datetime.utcnow().isoformat()}Z`",
+            f"- **OS:** `{os_ver}`",
+            f"- **Mod file:** `{mod_rel}`",
+            "",
+            "## Compiler Errors (`clang++`)",
+            "```text",
+            compile_log[-8000:] if compile_log else "(No compiler output)",
+            "```",
+        ]
+        with open(os.path.join(RESULTS_DIR, "report.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(report) + "\n")
+        return 0
+
+    log("Compilation succeeded!")
+    dbg_exe = compile_dbgcapture(wh["clang_exe"], wh["compiler_dir"])
+    dbg_log_path = os.path.join(RESULTS_DIR, "windhawk-debug.log")
+
+    test_procs = []
+    if scenario.get("openTestWindows", True):
+        test_procs.append(subprocess.Popen(["notepad.exe"]))
+        time.sleep(1.5)
+
+    screenshots = []
+    trays_before = enum_tray_windows()
+    if take_screenshot(os.path.join(RESULTS_DIR, "01-before-mod.png")):
+        screenshots.append("01-before-mod.png")
+
+    write_portable_mod_ini(wh, meta, dll_name, scenario.get("settings", {}))
+
+    dbg_proc = subprocess.Popen([dbg_exe, dbg_log_path])
+    time.sleep(0.5)
+
+    log("Starting Windhawk Portable daemon (-tray-only)...")
+    subprocess.Popen([wh["windhawk_exe"], "-tray-only"], cwd=WINDHAWK_DIR)
+
+    if scenario.get("restartExplorerOnLoad", False):
+        time.sleep(2.0)
+        subprocess.run(["taskkill", "/F", "/IM", "explorer.exe"], capture_output=True)
+        time.sleep(1.0)
+        subprocess.Popen(["explorer.exe"])
+
+    warmup = float(scenario.get("warmupSeconds", 8))
+    log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
+    time.sleep(warmup)
+
+    trays_during = enum_tray_windows()
+    if take_screenshot(os.path.join(RESULTS_DIR, "02-mod-active.png")):
+        screenshots.append("02-mod-active.png")
+
+    run_actions(scenario.get("actions", []), screen_w, screen_h, screenshots)
+
+    crashes = query_recent_crashes(start_time)
+
+    log("Unloading mod and stopping Windhawk...")
+    mod_ini = os.path.join(wh["engine_appdata"], "Mods", f"{meta['id']}.ini")
+    if os.path.isfile(mod_ini):
+        os.remove(mod_ini)
+    time.sleep(2.5)
+    subprocess.run([wh["windhawk_exe"], "-service-stop"], capture_output=True)
+    subprocess.run(["taskkill", "/F", "/IM", "windhawk.exe"], capture_output=True)
+    time.sleep(2.0)
+
+    trays_after = enum_tray_windows()
+    if take_screenshot(os.path.join(RESULTS_DIR, "99-after-unload.png")):
+        screenshots.append("99-after-unload.png")
+
+    # Stop dbgcapture cleanly
+    try:
+        ev = ctypes.windll.kernel32.OpenEventW(0x0002, False, "Local\\WindhawkAiLabStopDbg")
+        if ev:
+            ctypes.windll.kernel32.SetEvent(ev)
+            ctypes.windll.kernel32.CloseHandle(ev)
+        dbg_proc.wait(timeout=3)
+    except Exception:
+        dbg_proc.kill()
+
+    for p in test_procs:
+        try:
+            p.terminate()
+        except Exception:
+            pass
+
+    dbg_tail = ""
+    if os.path.isfile(dbg_log_path):
+        with open(dbg_log_path, "r", encoding="utf-8", errors="replace") as f:
+            dbg_lines = f.readlines()
+            dbg_tail = "".join(dbg_lines[-120:])
+
+    status_badge = "✅ `PASS (Compiled & Loaded, 0 Crashes)`" if not crashes else "⚠️ `CRASH_DETECTED_IN_EVENT_LOG`"
+
+    report = [
+        f"# Windhawk AI Testbench Report — `{meta['id']}` (`v{meta['version']}`)",
+        "",
+        f"- **Status:** {status_badge}",
+        f"- **Timestamp (UTC):** `{datetime.datetime.utcnow().isoformat()}Z`",
+        f"- **OS & Screen:** `{os_ver}` (`{screen_w}x{screen_h}`)",
+        f"- **Mod Source:** `{mod_rel}`",
+        f"- **Screenshots Captured:** {', '.join(f'`{s}`' for s in screenshots)}",
+        "",
+        "## Taskbar Windows (`Shell_TrayWnd`) Telemetry",
+        f"- **Before mod:** `{json.dumps(trays_before)}`",
+        f"- **While mod active:** `{json.dumps(trays_during)}`",
+        f"- **After mod unload:** `{json.dumps(trays_after)}`",
+        "",
+        "## Compiler Warnings",
+        "```text",
+        compile_log if compile_log else "(0 warnings)",
+        "```",
+        "",
+        "## Windows Application Crash Check (Event IDs 1000/1001/1002)",
+        "```text",
+        crashes if crashes else "No application crashes or hangs detected during the session.",
+        "```",
+        "",
+        "## `Wh_Log` / `OutputDebugString` Tail (last 120 lines)",
+        "```text",
+        dbg_tail.strip() if dbg_tail.strip() else "(No debug lines emitted)",
+        "```",
+    ]
+
+    with open(os.path.join(RESULTS_DIR, "report.md"), "w", encoding="utf-8") as f:
+        f.write("\n".join(report) + "\n")
+
+    log("Testbench run complete! Report written to results/latest/report.md")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

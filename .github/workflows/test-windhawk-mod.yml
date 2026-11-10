@@ -1,0 +1,64 @@
+name: Windhawk AI Testbench
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'mods/**'
+      - 'ci/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windhawk-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-mod:
+    name: Compile, Inject & Screenshot on Windows (Build 26100)
+    runs-on: windows-2025
+    timeout-minutes: 12
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Windhawk Offline Installer
+        uses: actions/cache@v4
+        with:
+          path: C:\WindhawkCache
+          key: windhawk-offline-installer-v1
+
+      - name: Run Windhawk AI Testbench
+        shell: pwsh
+        run: |
+          python ci/run_windhawk_lab.py
+
+      - name: Upload Screenshots & Logs as Workflow Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windhawk-test-results
+          path: results/latest/*
+          retention-days: 14
+
+      - name: Publish Latest Results to ci-results Branch (Readable by AI via URL)
+        if: always()
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP "ci-results-pub"
+          New-Item -ItemType Directory -Force -Path "$work\latest" | Out-Null
+          Copy-Item -Path "results\latest\*" -Destination "$work\latest\" -Force
+
+          Push-Location $work
+          git init -b ci-results
+          git config user.name "windhawk-ai-lab[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Test results for commit ${{ github.sha }}"
+          $remote = "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push --force $remote ci-results:ci-results
+          Pop-Location
