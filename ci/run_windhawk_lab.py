@@ -1879,6 +1879,11 @@ def main() -> int:
         json.dumps(assertions, indent=2),
         "```",
         "",
+        "## Every Window Whose Class Starts with the Mod's Prefixes",
+        "```json",
+        json.dumps(enum_mod_windows_all(), indent=2),
+        "```",
+        "",
         "## Is the Mod Inside Explorer? (injection, not behaviour)",
         "```json",
         json.dumps({k: mod_state.get(k) for k in
