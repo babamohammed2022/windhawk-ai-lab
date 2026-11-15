@@ -599,6 +599,14 @@ def write_engine_registry(wh: dict, meta: dict, dll_name: str, dll_out_path: str
     log(f"Registry: {key} -> {values}")
     # Copia anche la DLL nella cartella della mod, nel caso l'engine la cerchi li'.
     mod_dir = os.path.join(wh["engine_appdata"], "Mods", "64")
+    for arch_dir in ("64", "x86-64", "amd64"):
+        target_dir = os.path.join(wh["engine_appdata"], "Mods", arch_dir)
+        os.makedirs(target_dir, exist_ok=True)
+        try:
+            import shutil
+            shutil.copy2(dll_out_path, os.path.join(target_dir, dll_name))
+        except Exception as exc:  # noqa: BLE001
+            log(f"Copy to {arch_dir} failed: {exc}")
     os.makedirs(mod_dir, exist_ok=True)
     try:
         import shutil
@@ -626,16 +634,16 @@ def dump_engine_ini(wh: dict) -> None:
                 log(f"Could not dump {name}: {exc}")
 
 
-def install_windhawk_standard() -> bool:
+def install_windhawk_standard() -> dict | None:
     """Installazione standard (senza /PORTABLE): e' l'unica che registra il servizio,
     le chiavi HKLM\SOFTWARE\Windhawk e la cartella dati come fa l'utente normale.
     La modalita' portatile invece lascia tutto a carico di chi la usa (noi), e l'engine
     avviato a mano come servizio non carica le mod."""
     setup = WINDHAWK_INSTALLER_CACHE
     if not os.path.isfile(setup):
-        return False
+        return None
     log("Running the standard installer (no /PORTABLE) ...")
-    r = subprocess.run([setup, "/S"], capture_output=True, text=True, errors="replace")
+    r = subprocess.run([setup, r"/S"], capture_output=True, text=True, errors="replace")
     log(f"installer rc={r.returncode}")
     time.sleep(20)
     # La cartella dati dell'installazione standard e' %ProgramData%\Windhawk
@@ -647,7 +655,18 @@ def install_windhawk_standard() -> bool:
         if os.path.isdir(root):
             log(f"Found {root}: {sorted(os.listdir(root))[:15]}")
     log(f"Service: {service_state()[:300]}")
-    return "RUNNING" in service_state()
+    program_files = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Windhawk")
+    program_data = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "Windhawk")
+    if not os.path.isfile(os.path.join(program_files, "windhawk.exe")):
+        return None
+    engines = sorted(glob.glob(os.path.join(program_files, "Engine", "*")))
+    return {
+        "windhawk_dir": program_files,
+        "windhawk_exe": os.path.join(program_files, "windhawk.exe"),
+        "engine_dir": engines[-1] if engines else os.path.join(program_files, "Engine"),
+        "engine_appdata": os.path.join(program_data, "Engine"),
+        "installed": True,
+    }
 
 
 def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
@@ -715,9 +734,16 @@ def install_service(wh: dict) -> bool:
     """L'installer /PORTABLE non registra il servizio: senza servizio l'engine non parte
     (-service-start torna 1060, "servizio inesistente"). Lo si crea a mano e lo si avvia."""
     exe = wh["windhawk_exe"]
-    log(f"Service state before: {service_state()[:200]}")
+    state = service_state()
+    log(f"Service state before: {state[:200]}")
+    if "1060" not in state:
+        # Il servizio esiste gia': ricrearlo lo riporterebbe alla copia sbagliata di
+        # windhawk.exe (era esattamente il bug che teneva la mod fuori da explorer).
+        subprocess.run(["sc", "start", "Windhawk"], capture_output=True)
+        time.sleep(8)
+        log(f"Service state after start: {service_state()[:200]}")
+        return "RUNNING" in service_state()
     subprocess.run(["sc", "stop", "Windhawk"], capture_output=True)
-    subprocess.run(["sc", "delete", "Windhawk"], capture_output=True)
     r = subprocess.run(
         ["sc", "create", "Windhawk", "binPath=", f'"{exe}" -service', "start=", "auto",
          "DisplayName=", "Windhawk"],
@@ -1028,12 +1054,13 @@ def main() -> int:
     wh = ensure_windhawk_installed()
 
     # Prima l'installazione standard: se il servizio parte, la cartella dati e' quella vera.
-    if os.environ.get("WINDHAWK_STANDARD_INSTALL", "1") == "1" and install_windhawk_standard():
-        programdata = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "Windhawk")
-        engine_appdata = os.path.join(programdata, "Engine")
-        if os.path.isdir(engine_appdata):
-            wh["engine_appdata"] = engine_appdata
-            log(f"Using the standard data folder: {engine_appdata}")
+    standard = install_windhawk_standard() if os.environ.get("WINDHAWK_STANDARD_INSTALL", "1") == "1" else None
+    if standard:
+        # Dal run precedente: l'engine in esecuzione e' quello installato in Program Files e
+        # legge i dati da ProgramData. Continuare a usare la copia portatile significa
+        # scrivere la mod dove nessuno la legge.
+        wh = standard
+        log(f"Using the standard installation: {json.dumps(wh)}")
 
     layout = dump_install_layout(wh)
     with open(os.path.join(RESULTS_DIR, "install-layout.json"), "w", encoding="utf-8") as f:
