@@ -948,6 +948,8 @@ def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
         return False
     cli = candidates[0]
     log(f"Using {cli}")
+    # Il CLI nomina le mod installate da file "local@<id>": e' l'id da usare nei comandi.
+    mod_id = "local@" + os.path.basename(mod_path).split(".wh.cpp")[0]
 
     for args in (
         ["--json", "--arch", "x64", "mod", "install", "--file", mod_path],
@@ -963,6 +965,20 @@ def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
         with open(os.path.join(RESULTS_DIR, "windhawk-cli.log"), "a", encoding="utf-8") as f:
             f.write(f"$ windhawk-cli {' '.join(args)}\nrc={r.returncode}\n{out}\n\n")
         if r.returncode == 0:
+            # Log e debug log della mod: senza questi Wh_Log non scrive niente, e il file
+            # Windhawk.wh.debug.txt (dove la mod dice se gli hook sono partiti) non esiste.
+            for pair in ("loggingEnabled=true", "debugLoggingEnabled=true"):
+                rr = subprocess.run([cli, "mod", "settings", "set", mod_id, pair],
+                                    capture_output=True, text=True, errors="replace",
+                                    cwd=wh["windhawk_dir"])
+                log(f"windhawk-cli mod settings set {pair} -> rc={rr.returncode} "
+                    f"{((rr.stdout or '') + (rr.stderr or '')).strip()[:300]}")
+            rg = subprocess.run([cli, "--json", "mod", "settings", "get", mod_id],
+                                capture_output=True, text=True, errors="replace",
+                                cwd=wh["windhawk_dir"])
+            log(f"mod settings: {((rg.stdout or '') + (rg.stderr or '')).strip()[:1200]}")
+            with open(os.path.join(RESULTS_DIR, "mod-settings.json"), "w", encoding="utf-8") as f:
+                f.write((rg.stdout or "") + "\n")
             # La prova che conta: il CLI elenca la mod come installata e abilitata.
             r2 = subprocess.run([cli, "--json", "mod", "list"], capture_output=True,
                                 text=True, errors="replace", cwd=wh["windhawk_dir"])
