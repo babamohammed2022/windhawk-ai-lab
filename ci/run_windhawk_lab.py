@@ -1205,6 +1205,14 @@ def collect_engine_logs(wh: dict) -> str:
 # --------------------------------------------------------------------------------------
 # Log dell'engine: sono nel Debug Output, non su disco
 # --------------------------------------------------------------------------------------
+def ods_mark(text: str) -> None:
+    """Scrive un messaggio su OutputDebugString: serve a verificare che la cattura veda."""
+    try:
+        ctypes.windll.user32.OutputDebugStringW(text)
+    except Exception as exc:  # noqa: BLE001
+        log(f"OutputDebugString failed: {exc}")
+
+
 def read_debug_log_tail(path: str, marker: str = "=== ENGINE LOG ===") -> str:
     """Estrae la sezione dei log dell'engine dal file scritto da dbgcapture."""
     if not os.path.isfile(path):
@@ -1642,7 +1650,10 @@ def main() -> int:
     # OutputDebugString il caricamento delle mod all'avvio, e avviando dbgcapture dopo si
     # perdono proprio le righe che servono.
     dbg_proc = subprocess.Popen([dbg_exe, dbg_log_path])
-    time.sleep(0.5)
+    time.sleep(1.5)
+    # Se questo marcatore non compare nel file, la cattura non funziona e "nessun log"
+    # non vuol dire "la mod non scrive".
+    ods_mark("LAB-ODS-SELF-TEST")
 
     log("Starting the Windhawk engine (it needs to run as a service)...")
     start_engine(wh)
@@ -1697,7 +1708,10 @@ def main() -> int:
     with open(os.path.join(RESULTS_DIR, "mod-state.json"), "w", encoding="utf-8") as f:
         json.dump(mod_state, f, indent=2)
 
+    ods_mark("LAB-ODS-AFTER-START")
+    time.sleep(0.3)
     engine_logs = read_debug_log_tail(dbg_log_path) or collect_engine_logs(wh)
+    log(f"OutputDebugString capture works: {'LAB-ODS-SELF-TEST' in engine_logs}")
     engine_facts = classify_engine_log(engine_logs)
     with open(os.path.join(RESULTS_DIR, "engine-logs.txt"), "w", encoding="utf-8") as f:
         f.write(engine_logs or "(no engine log captured)\n")
