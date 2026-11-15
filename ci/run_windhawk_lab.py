@@ -639,6 +639,21 @@ def install_windhawk_standard() -> dict | None:
     La modalita' portatile invece lascia tutto a carico di chi la usa (noi), e l'engine
     avviato a mano come servizio non carica le mod."""
     setup = WINDHAWK_INSTALLER_CACHE
+    if WINDHAWK_VERSION:
+        # La cache del workflow e' la 1.7.3 e la chiave non dipende dalla versione: se
+        # serve un'altra versione va scaricata, altrimenti si installa quella vecchia.
+        versioned = os.path.join(os.path.dirname(WINDHAWK_INSTALLER_CACHE),
+                                 f"windhawk_setup_{WINDHAWK_VERSION}.exe")
+        if not os.path.isfile(versioned):
+            url = ("https://github.com/ramensoftware/windhawk/releases/download/"
+                   f"{WINDHAWK_VERSION}/windhawk_setup.exe")
+            try:
+                log(f"Downloading {url} ...")
+                urllib.request.urlretrieve(url, versioned)
+            except Exception as exc:  # noqa: BLE001
+                log(f"Download failed ({exc}); using the cached installer")
+                versioned = setup
+        setup = versioned
     if not os.path.isfile(setup):
         return None
     # Dalla 2.0.0 il compilatore e' un componente separato: senza /DEVTOOLS il CLI c'e'
@@ -881,6 +896,27 @@ def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
                 f.write(f"$ windhawk-cli --json mod list\nrc={r2.returncode}\n{listing}\n")
             return True
     return False
+
+
+def dump_install_layout(wh: dict) -> dict:
+    """Fotografia dell'installazione: quali eseguibili ci sono, dove sta l'engine, che
+    dice il registro. Serve a smettere di indovinare come si carica una mod."""
+    layout = {"dirs": {}, "exes": [], "registry": {}, "service": service_state()[:400]}
+    root_dir = wh["windhawk_dir"]
+    for root, dirs, files in os.walk(root_dir):
+        depth = root[len(root_dir):].count(os.sep)
+        if depth > 2:
+            dirs[:] = []
+            continue
+        layout["dirs"][root.replace(root_dir, "<WH>")] = sorted(files)[:25]
+        for name in files:
+            if name.lower().endswith(".exe"):
+                layout["exes"].append(os.path.join(root, name).replace(root_dir, "<WH>"))
+    for key in (WH_REG_ROOT, WH_REG_ROOT + r"\Engine",
+                WH_REG_ROOT + r"\Engine\Mods", WH_REG_ROOT + r"\UI"):
+        rc, out = _reg("query", key, "/s")
+        layout["registry"][key] = ("\n".join(out.splitlines()[:40]) if rc == 0 else "(missing)")
+    return layout
 
 
 def service_state(name: str = "Windhawk") -> str:
