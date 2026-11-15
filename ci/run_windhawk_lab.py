@@ -930,7 +930,23 @@ def ensure_tray_daemon(wh: dict) -> dict:
     return {"launched": True, "processes": procs}
 
 
-def install_mod_with_cli(wh: dict, mod_path: str, mod_id: str = "") -> bool:
+def _coerce_setting(value):
+    """Le scene scrivono i valori come stringhe ("1", "200"): il CLI vuole i tipi veri."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value
+    text = str(value).strip()
+    if text.lower() in ("true", "false"):
+        return text.lower() == "true"
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def install_mod_with_cli(wh: dict, mod_path: str, mod_id: str = "",
+                         settings: dict | None = None) -> bool:
     """Installa la mod con windhawk-cli, la via ufficiale (dalla 2.0.0).
 
     Il CLI fa tutto quello che prima cercavo di imitare a mano: compila, mette la DLL
@@ -966,20 +982,36 @@ def install_mod_with_cli(wh: dict, mod_path: str, mod_id: str = "") -> bool:
         with open(os.path.join(RESULTS_DIR, "windhawk-cli.log"), "a", encoding="utf-8") as f:
             f.write(f"$ windhawk-cli {' '.join(args)}\nrc={r.returncode}\n{out}\n\n")
         if r.returncode == 0:
-            # Log e debug log della mod: senza questi Wh_Log non scrive niente, e il file
-            # Windhawk.wh.debug.txt (dove la mod dice se gli hook sono partiti) non esiste.
-            for pair in ("loggingEnabled=true", "debugLoggingEnabled=true"):
-                rr = subprocess.run([cli, "mod", "settings", "set", mod_id, pair],
+            # Log e debug log sono campi di configurazione della mod, non impostazioni:
+            # senza di loro Wh_Log non scrive niente e il file Windhawk.wh.debug.txt (dove
+            # la mod dice se gli hook sono partiti) non viene creato.
+            for field in ("loggingEnabled", "debugLoggingEnabled"):
+                rr = subprocess.run([cli, "mod", "config", "set", mod_id, field, "true"],
                                     capture_output=True, text=True, errors="replace",
                                     cwd=wh["windhawk_dir"])
-                log(f"windhawk-cli mod settings set {pair} -> rc={rr.returncode} "
+                log(f"windhawk-cli mod config set {field} true -> rc={rr.returncode} "
                     f"{((rr.stdout or '') + (rr.stderr or '')).strip()[:300]}")
+            rc_conf = subprocess.run([cli, "--json", "mod", "config", "get", mod_id],
+                                     capture_output=True, text=True, errors="replace",
+                                     cwd=wh["windhawk_dir"])
+            log(f"mod config: {((rc_conf.stdout or '') + (rc_conf.stderr or '')).strip()[:900]}")
+            # Le impostazioni dello scenario vanno scritte con il CLI: scrivendo a mano
+            # ini o registro la mod resta sui valori di default, e la scena non prova
+            # quello che dice di provare. "settings write" prende un oggetto JSON.
+            if settings:
+                payload = json.dumps({k: _coerce_setting(v) for k, v in settings.items()})
+                rw = subprocess.run([cli, "--json", "mod", "settings", "write", mod_id, "-"],
+                                    input=payload, capture_output=True, text=True,
+                                    errors="replace", cwd=wh["windhawk_dir"])
+                log(f"windhawk-cli mod settings write -> rc={rw.returncode} "
+                    f"{((rw.stdout or '') + (rw.stderr or '')).strip()[:600]}")
             rg = subprocess.run([cli, "--json", "mod", "settings", "get", mod_id],
                                 capture_output=True, text=True, errors="replace",
                                 cwd=wh["windhawk_dir"])
-            log(f"mod settings: {((rg.stdout or '') + (rg.stderr or '')).strip()[:1200]}")
+            log(f"mod settings: {((rg.stdout or '') + (rg.stderr or '')).strip()[:1500]}")
             with open(os.path.join(RESULTS_DIR, "mod-settings.json"), "w", encoding="utf-8") as f:
                 f.write((rg.stdout or "") + "\n")
+
             # La prova che conta: il CLI elenca la mod come installata e abilitata.
             r2 = subprocess.run([cli, "--json", "mod", "list"], capture_output=True,
                                 text=True, errors="replace", cwd=wh["windhawk_dir"])
@@ -1428,7 +1460,7 @@ def main() -> int:
     write_portable_mod_ini(wh, meta, dll_name, scenario.get("settings", {}))
 
     # Prima la via ufficiale: il CLI installa la mod e registra il servizio.
-    cli_ok = install_mod_with_cli(wh, mod_path, meta["id"])
+    cli_ok = install_mod_with_cli(wh, mod_path, meta["id"], scenario.get("settings", {}))
     if not cli_ok:
         log("Falling back to the registry: writing the mod entry by hand")
         write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
