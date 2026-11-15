@@ -42,3 +42,39 @@ processo**, non nella shell principale. Quindi:
 più `mod-created-its-windows` che passa. Un `PARTIAL` sarebbe più onesto se le due
 asserzioni dipendessero *solo* dall'ambiente — ma gli hook risultano installabili, quindi
 per ora restano `FAIL` legittimi.
+
+## Controllo del 15 novembre: la Charms bar da sola
+
+La domanda era se il file fuso avesse rotto la barra. La risposta e' no, e la prova e'
+il controllo: la seconda mod (`iris` v0.6.8), **non modificata**, caricata da sola nella
+stessa bench.
+
+| Cosa | Mod fusa | `iris` da sola |
+|---|---|---|
+| Compila con la toolchain Windhawk | si | si |
+| La DLL e' dentro explorer.exe | si (`mod_dll_loaded: true`) | si (`mod_dll_loaded: true`) |
+| Finestra del menu Start creata | si (`Win81_Update3_StartMenu_WndClass`) | n/a (non la fa) |
+| Finestra della Charms bar creata | no | **no** |
+
+Quindi la barra non e' mai partita in questo ambiente, nemmeno nella sua forma originale:
+non e' una regressione del merge, ed e' coerente con la misura precedente (`bar-opens-on-hover`
+e `bar-opens-on-win-c` gia' FAIL). Il sospetto resta dentro l'avvio della barra, non nel
+codice che disegna: la classe `Win8CharmsMod8102` non viene nemmeno registrata.
+
+## Due errori di misura corretti oggi (non erano risultati sulla mod)
+
+- **L'host della mod era la PowerShell della query.** Cercare `-tool-mod` nella riga di
+  comando trovava la query stessa, che si auto-matcha; il controllo della DLL guardava un
+  processo che non poteva averla, e riportava "non iniettata" anche quando lo era. Ora si
+  cerca solo fra i processi di nome `explorer.exe`.
+- **Il filtro delle classi conosceva solo la barra.** `enum_mod_windows` guardava
+  `WhCharmsBar*`/`CharmsBar*`, quindi le finestre `Win81_Update3_*` del menu Start contavano
+  come assenti. Ora comprende anche i prefissi del menu Start, e il report elenca ogni
+  finestra della mod, visibile o no.
+
+## Cosa resta da misurare
+
+L'avvio della barra: `RegisterClassW(Win8CharmsMod8102)` non lascia traccia e nessuna
+finestra compare. Serve una prova dall'interno del processo (la cattura OutputDebugString
+non funziona su questo runner), oppure isolare `Bar_Init` in un mod di tre righe che
+registri la classe e crei una finestra, per capire se fallisce la registrazione o il thread.
