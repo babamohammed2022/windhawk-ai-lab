@@ -721,18 +721,23 @@ def dump_mod_state(wh: dict, pid: int, meta: dict) -> dict:
         for name in files:
             state["files"].append(os.path.join(root, name).replace(wh["engine_appdata"], "<EA>"))
     if pid:
+        # Il percorso completo conta piu' del nome: due installazioni di Windhawk
+        # (portatile in C:\Windhawk e standard in Program Files) hanno entrambe una
+        # windhawk.dll, e ognuna legge le mod da un posto diverso.
         ps = (
             "$p = Get-Process -Id %d -ErrorAction SilentlyContinue;"
-            "if ($p) { $p.Modules | ForEach-Object { $_.ModuleName } }" % pid
+            "if ($p) { $p.Modules | ForEach-Object { $_.FileName } }" % pid
         )
         r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
                            capture_output=True, text=True, errors="replace")
         mods = [line.strip() for line in (r.stdout or "").splitlines() if line.strip()]
         state["loaded_modules"] = mods
+        state["windhawk_dll"] = [m for m in mods if m.lower().endswith("windhawk.dll")]
         state["mod_dll_loaded"] = any(meta["id"] in m.lower() or "charms" in m.lower() for m in mods)
         log(f"explorer.exe has {len(mods)} modules; mod DLL loaded: {state['mod_dll_loaded']}")
+        log(f"Injected engine: {state.get('windhawk_dll')}")
         if not state["mod_dll_loaded"]:
-            log("Modules seen: " + ", ".join(sorted(mods)[:40]))
+            log("Modules seen: " + ", ".join(sorted(os.path.basename(m) for m in mods)[:40]))
     for name in sorted(state["files"]):
         log(f"  <EA>{name.replace('<EA>', '')}")
 
@@ -1282,6 +1287,16 @@ def main() -> int:
     if not cli_ok:
         log("Falling back to the registry: writing the mod entry by hand")
         write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
+    for ini in glob.glob("C:/**/engine.ini", recursive=True):
+        try:
+            with open(ini, "rb") as fh:
+                raw = fh.read()
+            text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe") else "utf-8", "replace")
+            log(f"--- {ini} ---")
+            log(text.replace("\r\n", " ")[:400])
+        except Exception as exc:  # noqa: BLE001
+            log(f"Could not read {ini}: {exc}")
+
     dump_engine_ini(wh)
     enable_engine_logging(wh)
     restart_engine_service()
