@@ -1,7 +1,7 @@
 {
   "modFile": "mods/active_mod.wh.cpp",
   "restartExplorerOnLoad": false,
-  "warmupSeconds": 15,
+  "warmupSeconds": 20,
   "openTestWindows": false,
   "settings": {},
   "actions": [
@@ -17,12 +17,12 @@
     },
     {
       "type": "assert",
-      "name": "shell-windows-created",
+      "name": "start-menu-window-created",
       "expect": "present",
       "classes": [
-        "WhCharmsBarPortRail",
         "Win81_Update3_StartMenu_WndClass",
-        "Wh81U3StartMenuFlyout"
+        "Wh81U3StartMenuFlyout",
+        "WhCharmsBarPortRail"
       ],
       "visibility": "any"
     }

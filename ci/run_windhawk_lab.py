@@ -305,7 +305,11 @@ def enum_mod_windows() -> list[dict]:
         cls_buf = ctypes.create_unicode_buffer(256)
         user32.GetClassNameW(hwnd, cls_buf, 256)
         cls_name = cls_buf.value
-        if cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar"):
+        # Le classi della mod cominciano con "WhCharmsBar", "Win81_Update3_" o "Wh81U3":
+        # filtrare solo su "WhCharmsBar" faceva sembrare assenti anche le finestre del menu
+        # Start che c'erano.
+        if (cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar")
+                or cls_name.startswith("Wh81U3") or cls_name.startswith("Win81_Update3")):
             pid = wintypes.DWORD(0)
             user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
             r = wintypes.RECT()
@@ -338,7 +342,11 @@ def enum_mod_windows_all() -> list[dict]:
         cls_buf = ctypes.create_unicode_buffer(256)
         user32.GetClassNameW(hwnd, cls_buf, 256)
         cls_name = cls_buf.value
-        if cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar"):
+        # Le classi della mod cominciano con "WhCharmsBar", "Win81_Update3_" o "Wh81U3":
+        # filtrare solo su "WhCharmsBar" faceva sembrare assenti anche le finestre del menu
+        # Start che c'erano.
+        if (cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar")
+                or cls_name.startswith("Wh81U3") or cls_name.startswith("Win81_Update3")):
             pid = wintypes.DWORD(0)
             user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
             r = wintypes.RECT()
@@ -1264,8 +1272,14 @@ def restart_explorer_single(timeout: float = 40.0) -> list[int]:
     return pids
 
 
-def processes_with_command(command: str) -> list[dict]:
-    """I processi la cui riga di comando contiene una stringa data (es. "-tool-mod")."""
+def processes_with_command(command: str, image: str | None = None) -> list[dict]:
+    """I processi la cui riga di comando contiene una stringa data (es. "-tool-mod").
+
+    Due trappole, entrambe gia' costate un falso negativo: la query PowerShell ha lei
+    stessa la stringa cercata nella propria riga di comando (quindi si trova da sola), e
+    chiunque altro possa citarla. Si escludono il processo corrente, la shell che esegue la
+    query e - quando si sa quale host si cerca - tutto cio' che non e' quell'immagine.
+    """
     ps = (
         "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "
         f"'*{command}*' }} | "
@@ -1280,7 +1294,16 @@ def processes_with_command(command: str) -> list[dict]:
         data = json.loads(out)
     except json.JSONDecodeError:
         return []
-    return data if isinstance(data, list) else [data]
+    procs = data if isinstance(data, list) else [data]
+    kept = []
+    for proc in procs:
+        name = str(proc.get("Name", "")).lower()
+        if name in ("powershell.exe", "pwsh.exe", "conhost.exe", "windbg.exe"):
+            continue
+        if image and name != image.lower():
+            continue
+        kept.append(proc)
+    return kept
 
 
 def wait_for_target_process(meta: dict, timeout: float = 40.0) -> list[int]:
@@ -1676,6 +1699,14 @@ def main() -> int:
     restart_explorer_single()
     time.sleep(8.0)
 
+    # Ogni explorer.exe con la sua riga di comando: e' l'unico modo per sapere se il processo
+    # che ospita la shell e quello che ospita la mod sono lo stesso.
+    every_explorer = processes_with_command("explorer", image="explorer.exe")
+    for proc in every_explorer:
+        log(f"explorer.exe pid={proc.get('ProcessId')} cmd={str(proc.get('CommandLine', ''))[:200]}")
+    if not every_explorer:
+        log("explorer.exe: nessun processo con quella riga di comando (query senza immagine)")
+
 
     target_pids = wait_for_target_process(meta)
     log(f"Target processes running: {target_pids}")
@@ -1683,16 +1714,16 @@ def main() -> int:
     # La tool mod lancia explorer.exe -tool-mod <id>: quello e' il processo in cui la mod
     # costruisce la barra, ed e' quello da guardare (e da fotografare come finestre).
     tool_pids: list[int] = []
+    tool_procs: list[dict] = []
     deadline = time.time() + 20.0
     while time.time() < deadline:
-        tool_procs = processes_with_command("-tool-mod")
-        tool_pids = [int(p["ProcessId"]) for p in tool_procs
-                     if str(p.get("CommandLine", "")).find("-tool-mod") >= 0]
+        tool_procs = processes_with_command("-tool-mod", image="explorer.exe")
+        tool_pids = [int(p["ProcessId"]) for p in tool_procs]
         if tool_pids:
             break
         time.sleep(2.0)
     log(f"Tool mod host processes: {tool_pids} "
-        f"({[p.get('CommandLine', '')[:120] for p in processes_with_command('-tool-mod')]})")
+        f"({[str(p.get('CommandLine', ''))[:120] for p in tool_procs]})")
 
     warmup = float(scenario.get("warmupSeconds", 8))
     log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
@@ -1712,6 +1743,19 @@ def main() -> int:
     # Il controllo che decide tutto: la DLL e' dentro explorer.exe o no?
     host_pid = tool_pids[0] if tool_pids else (target_pids[0] if target_pids else 0)
     mod_state = dump_mod_state(wh, host_pid, meta)
+    # Se l'host trovato non ha la DLL, la si cerca in ogni altro explorer.exe prima di
+    # concludere che l'iniezione non e' avvenuta.
+    if not mod_state.get("mod_dll_loaded"):
+        for proc in every_explorer:
+            other = int(proc.get("ProcessId", 0))
+            if other and other != host_pid:
+                state2 = dump_mod_state(wh, other, meta)
+                if state2.get("mod_dll_loaded"):
+                    log(f"La DLL e' dentro explorer.exe pid={other}, non in {host_pid}")
+                    mod_state = state2
+                    host_pid = other
+                    mod_state["target_pid"] = other
+                    break
     mod_state["tool_mod_pids"] = tool_pids
     mod_log = read_engine_log_lines(wh)
     with open(os.path.join(RESULTS_DIR, "mod-log.txt"), "w", encoding="utf-8") as f:
@@ -1833,6 +1877,12 @@ def main() -> int:
         "## Assertions",
         "```json",
         json.dumps(assertions, indent=2),
+        "```",
+        "",
+        "## Is the Mod Inside Explorer? (injection, not behaviour)",
+        "```json",
+        json.dumps({k: mod_state.get(k) for k in
+                    ("target_pid", "tool_mod_pids", "windhawk_dll", "mod_dll_loaded")}, indent=2),
         "```",
         "",
         "## Mod Windows After the Scenario",
