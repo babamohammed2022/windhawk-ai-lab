@@ -1190,12 +1190,11 @@ def classify_engine_log(text: str) -> dict:
     }
 
 def restart_explorer_single(timeout: float = 40.0) -> list[int]:
-    """Lascia in vita UN solo explorer.exe.
+    """Riavvia Explorer e restituisce i PID presenti.
 
-    Chiudendo Explorer senza aspettare, Windows ne rilancia uno per conto suo mentre il
-    nostro sta partendo: si finiscono con due shell, la mod viene caricata in una e il
-    desktop/taskbar appartiene all'altra. E' esattamente il caso in cui la barra non si
-    apre pur essendo la mod caricata.
+    Nota: una mod "tool" (come questa) rilancia explorer.exe con -tool-mod <id> e tiene
+    li' la sua UI, quindi DUE explorer.exe sono il comportamento normale. Non vanno
+    ridotti a uno: chiudendo quello della tool mod si chiude la barra.
     """
     subprocess.run(["taskkill", "/F", "/IM", "explorer.exe"], capture_output=True)
     deadline = time.time() + timeout
@@ -1206,17 +1205,29 @@ def restart_explorer_single(timeout: float = 40.0) -> list[int]:
     log(f"explorer.exe after the kill: {explorer_pids()}")
 
     subprocess.Popen(["explorer.exe"])
-    time.sleep(6.0)
+    time.sleep(8.0)
     pids = explorer_pids()
-    # Se Windows ne ha rilanciato uno per conto suo insieme al nostro, si tiene il primo
-    # e si chiudono gli altri, poi si aspetta che ne resti uno.
-    while len(pids) > 1 and time.time() < deadline:
-        for extra in pids[1:]:
-            subprocess.run(["taskkill", "/F", "/PID", str(extra)], capture_output=True)
-        time.sleep(3.0)
-        pids = explorer_pids()
     log(f"explorer.exe running now: {pids}")
     return pids
+
+
+def processes_with_command(command: str) -> list[dict]:
+    """I processi la cui riga di comando contiene una stringa data (es. "-tool-mod")."""
+    ps = (
+        "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like "
+        f"'*{command}*' }} | "
+        "Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress"
+    )
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                       capture_output=True, text=True, errors="replace")
+    out = (r.stdout or "").strip()
+    if not out:
+        return []
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        return []
+    return data if isinstance(data, list) else [data]
 
 
 def wait_for_target_process(meta: dict, timeout: float = 40.0) -> list[int]:
@@ -1593,6 +1604,20 @@ def main() -> int:
     target_pids = wait_for_target_process(meta)
     log(f"Target processes running: {target_pids}")
 
+    # La tool mod lancia explorer.exe -tool-mod <id>: quello e' il processo in cui la mod
+    # costruisce la barra, ed e' quello da guardare (e da fotografare come finestre).
+    tool_pids: list[int] = []
+    deadline = time.time() + 20.0
+    while time.time() < deadline:
+        tool_procs = processes_with_command("-tool-mod")
+        tool_pids = [int(p["ProcessId"]) for p in tool_procs
+                     if str(p.get("CommandLine", "")).find("-tool-mod") >= 0]
+        if tool_pids:
+            break
+        time.sleep(2.0)
+    log(f"Tool mod host processes: {tool_pids} "
+        f"({[p.get('CommandLine', '')[:120] for p in processes_with_command('-tool-mod')]})")
+
     warmup = float(scenario.get("warmupSeconds", 8))
     log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
     time.sleep(warmup)
@@ -1609,7 +1634,9 @@ def main() -> int:
             log("  " + line.strip()[:220])
 
     # Il controllo che decide tutto: la DLL e' dentro explorer.exe o no?
-    mod_state = dump_mod_state(wh, target_pids[0] if target_pids else 0, meta)
+    host_pid = tool_pids[0] if tool_pids else (target_pids[0] if target_pids else 0)
+    mod_state = dump_mod_state(wh, host_pid, meta)
+    mod_state["tool_mod_pids"] = tool_pids
     mod_log = read_engine_log_lines(wh)
     with open(os.path.join(RESULTS_DIR, "mod-log.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(mod_log) + "\n" if mod_log else "(no mod log)\n")
