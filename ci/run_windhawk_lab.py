@@ -25,7 +25,7 @@ import urllib.request
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 RESULTS_DIR = os.path.join(REPO_ROOT, "results", "latest")
 WINDHAWK_DIR = r"C:\Windhawk"
-WINDHAWK_VERSION = os.environ.get("WINDHAWK_VERSION", "").strip()
+WINDHAWK_VERSION = os.environ.get("WINDHAWK_VERSION", "2.0.0-alpha.8").strip()
 WINDHAWK_INSTALLER_CACHE = r"C:\WindhawkCache\windhawk_setup_offline.exe"
 
 
@@ -641,8 +641,13 @@ def install_windhawk_standard() -> dict | None:
     setup = WINDHAWK_INSTALLER_CACHE
     if not os.path.isfile(setup):
         return None
-    log("Running the standard installer (no /PORTABLE) ...")
-    r = subprocess.run([setup, r"/S"], capture_output=True, text=True, errors="replace")
+    # Dalla 2.0.0 il compilatore e' un componente separato: senza /DEVTOOLS il CLI c'e'
+    # ma non puo' compilare nulla.
+    args = [setup, "/S"]
+    if (WINDHAWK_VERSION or "").startswith("2."):
+        args.append("/DEVTOOLS")
+    log(f"Running the standard installer (no /PORTABLE): {' '.join(args[1:])} ...")
+    r = subprocess.run(args, capture_output=True, text=True, errors="replace")
     log(f"installer rc={r.returncode}")
     time.sleep(20)
     # La cartella dati dell'installazione standard e' %ProgramData%\Windhawk
@@ -835,59 +840,47 @@ def ensure_tray_daemon(wh: dict) -> dict:
 
 
 def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
-    """Via ufficiale: windhawk-cli registra il servizio, copia la mod e la abilita.
+    """Installa la mod con windhawk-cli, la via ufficiale (dalla 2.0.0).
 
-    E' lo stesso comando che usa la CI di windhawk-mods, quindi e' la strada che
-    funziona davvero; la scrittura manuale del registro resta solo come ripiego.
+    Il CLI fa tutto quello che prima cercavo di imitare a mano: compila, mette la DLL
+    dove l'engine la cerca, scrive la configurazione e abilita la mod. Se c'e', e' lui
+    che deve installarla.
     """
     candidates = sorted(
         set(
-            glob.glob(os.path.join(WINDHAWK_DIR, "**", "windhawk-cli.exe"), recursive=True)
-            + glob.glob(os.path.join(WINDHAWK_DIR, "**", "windhawk-cli*.exe"), recursive=True)
+            glob.glob(os.path.join(wh["windhawk_dir"], "**", "windhawk-cli.exe"), recursive=True)
+            + glob.glob(os.path.join(wh["windhawk_dir"], "**", "windhawk-cli*.exe"), recursive=True)
         )
     )
     if not candidates:
-        log("windhawk-cli.exe not found in the portable install")
+        log("windhawk-cli.exe not found in this installation")
         return False
     cli = candidates[0]
     log(f"Using {cli}")
+
     for args in (
-        ["--json", "mod", "install", "--arch", "all", "--file", mod_path],
+        ["--json", "--arch", "x64", "mod", "install", "--file", mod_path],
         ["--json", "mod", "install", "--file", mod_path],
         ["-y", "mod", "install", "--file", mod_path],
     ):
         r = subprocess.run([cli, *args], capture_output=True, text=True,
-                           errors="replace", cwd=WINDHAWK_DIR)
+                           errors="replace", cwd=wh["windhawk_dir"])
         out = ((r.stdout or "") + (r.stderr or "")).strip()
         log(f"windhawk-cli {' '.join(args)} -> rc={r.returncode}")
         if out:
-            log(out[-1500:])
+            log(out[-2500:])
+        with open(os.path.join(RESULTS_DIR, "windhawk-cli.log"), "a", encoding="utf-8") as f:
+            f.write(f"$ windhawk-cli {' '.join(args)}\nrc={r.returncode}\n{out}\n\n")
         if r.returncode == 0:
-            with open(os.path.join(RESULTS_DIR, "windhawk-cli.log"), "w",
-                      encoding="utf-8") as f:
-                f.write(out)
+            # La prova che conta: il CLI elenca la mod come installata e abilitata.
+            r2 = subprocess.run([cli, "--json", "mod", "list"], capture_output=True,
+                                text=True, errors="replace", cwd=wh["windhawk_dir"])
+            listing = ((r2.stdout or "") + (r2.stderr or "")).strip()
+            log(f"windhawk-cli mod list -> rc={r2.returncode} {listing[:800]}")
+            with open(os.path.join(RESULTS_DIR, "windhawk-cli.log"), "a", encoding="utf-8") as f:
+                f.write(f"$ windhawk-cli --json mod list\nrc={r2.returncode}\n{listing}\n")
             return True
     return False
-
-
-def dump_install_layout(wh: dict) -> dict:
-    """Fotografia dell'installazione: quali eseguibili ci sono, dove sta l'engine, che
-    dice il registro. Serve a smettere di indovinare come si carica una mod."""
-    layout = {"dirs": {}, "exes": [], "registry": {}, "service": service_state()[:400]}
-    for root, dirs, files in os.walk(WINDHAWK_DIR):
-        depth = root[len(WINDHAWK_DIR):].count(os.sep)
-        if depth > 2:
-            dirs[:] = []
-            continue
-        layout["dirs"][root.replace(WINDHAWK_DIR, "<WH>")] = sorted(files)[:25]
-        for name in files:
-            if name.lower().endswith(".exe"):
-                layout["exes"].append(os.path.join(root, name).replace(WINDHAWK_DIR, "<WH>"))
-    for key in (WH_REG_ROOT, WH_REG_ROOT + r"\Engine",
-                WH_REG_ROOT + r"\Engine\Mods", WH_REG_ROOT + r"\UI"):
-        rc, out = _reg("query", key, "/s")
-        layout["registry"][key] = ("\n".join(out.splitlines()[:40]) if rc == 0 else "(missing)")
-    return layout
 
 
 def service_state(name: str = "Windhawk") -> str:
@@ -1219,16 +1212,15 @@ def main() -> int:
     os_ver = subprocess.check_output(["cmd", "/c", "ver"], text=True).strip()
     log(f"Interactive desktop ready: {screen_w}x{screen_h} on {os_ver}")
 
-    wh = ensure_windhawk_installed()
-
-    # Prima l'installazione standard: se il servizio parte, la cartella dati e' quella vera.
-    standard = install_windhawk_standard() if os.environ.get("WINDHAWK_STANDARD_INSTALL", "1") == "1" else None
-    if standard:
-        # Dal run precedente: l'engine in esecuzione e' quello installato in Program Files e
-        # legge i dati da ProgramData. Continuare a usare la copia portatile significa
-        # scrivere la mod dove nessuno la legge.
-        wh = standard
+    # L'installazione standard e' quella vera: registra servizio e chiavi HKLM, e dalla
+    # 2.0.0 porta anche windhawk-cli.exe. Si prova prima quella, e la portatile resta
+    # solo come ripiego (non registra niente e va pilotata a mano).
+    wh = install_windhawk_standard()
+    if wh:
         log(f"Using the standard installation: {json.dumps(wh)}")
+    else:
+        log("Standard install unavailable: falling back to the portable build")
+        wh = ensure_windhawk_installed()
 
     layout = dump_install_layout(wh)
     with open(os.path.join(RESULTS_DIR, "install-layout.json"), "w", encoding="utf-8") as f:
