@@ -655,6 +655,26 @@ def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
     return False
 
 
+def dump_install_layout(wh: dict) -> dict:
+    """Fotografia dell'installazione: quali eseguibili ci sono, dove sta l'engine, che
+    dice il registro. Serve a smettere di indovinare come si carica una mod."""
+    layout = {"dirs": {}, "exes": [], "registry": {}, "service": service_state()[:400]}
+    for root, dirs, files in os.walk(WINDHAWK_DIR):
+        depth = root[len(WINDHAWK_DIR):].count(os.sep)
+        if depth > 2:
+            dirs[:] = []
+            continue
+        layout["dirs"][root.replace(WINDHAWK_DIR, "<WH>")] = sorted(files)[:25]
+        for name in files:
+            if name.lower().endswith(".exe"):
+                layout["exes"].append(os.path.join(root, name).replace(WINDHAWK_DIR, "<WH>"))
+    for key in (WH_REG_ROOT, WH_REG_ROOT + r"\Engine",
+                WH_REG_ROOT + r"\Engine\Mods", WH_REG_ROOT + r"\UI"):
+        rc, out = _reg("query", key, "/s")
+        layout["registry"][key] = ("\n".join(out.splitlines()[:40]) if rc == 0 else "(missing)")
+    return layout
+
+
 def service_state(name: str = "Windhawk") -> str:
     r = subprocess.run(["sc", "query", name], capture_output=True, text=True, errors="replace")
     return (r.stdout or r.stderr or "").strip()
@@ -975,6 +995,11 @@ def main() -> int:
     log(f"Interactive desktop ready: {screen_w}x{screen_h} on {os_ver}")
 
     wh = ensure_windhawk_installed()
+    layout = dump_install_layout(wh)
+    with open(os.path.join(RESULTS_DIR, "install-layout.json"), "w", encoding="utf-8") as f:
+        json.dump(layout, f, indent=2)
+    log(f"Executables found: {layout['exes']}")
+    log(f"Engine dir: {wh['engine_dir']}, AppData: {wh['engine_appdata']}")
     dll_name = f"{meta['id']}_{meta['version']}_100001.dll"
     dll_path = os.path.join(wh["engine_appdata"], "Mods", "64", dll_name)
 
