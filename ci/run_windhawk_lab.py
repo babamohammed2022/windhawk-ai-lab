@@ -751,13 +751,16 @@ def enable_engine_logging(wh: dict) -> None:
         except Exception as exc:  # noqa: BLE001
             log(f"Could not write the engine ini: {exc}")
 
-    rc, out = _reg("add", WH_REG_ROOT + r"\Engine\Settings", "/v", "LoggingVerbosity",
-                   "/t", "REG_DWORD", "/d", "2", "/f")
-    log(f"Registry LoggingVerbosity=2: rc={rc} {out.strip()[:120]}")
-    rc, out = _reg("query", WH_REG_ROOT + r"\Engine\Settings")
-    for line in (out or "").splitlines():
-        if "REG_" in line:
-            log("  " + line.strip()[:160])
+    # Il valore che l'engine legge sta nelle impostazioni dell'applicazione, cioe' in
+    # HKLM\SOFTWARE\Windhawk\Settings: scriverlo sotto Engine\Settings non lo cambiava.
+    for key in (WH_REG_ROOT + r"\Settings", WH_REG_ROOT + r"\Engine\Settings"):
+        rc, out = _reg("add", key, "/v", "LoggingVerbosity", "/t", "REG_DWORD", "/d", "2", "/f")
+        log(f"Registry {key} LoggingVerbosity=2: rc={rc} {out.strip()[:100]}")
+    for key in (WH_REG_ROOT + r"\Settings",):
+        rc, out = _reg("query", key)
+        for line in (out or "").splitlines():
+            if "REG_" in line:
+                log("  " + line.strip()[:160])
 
 
 def restart_engine_service(timeout: float = 40.0) -> bool:
