@@ -450,6 +450,19 @@ def mouse_click(x: int, y: int, right: bool = False) -> None:
     user32.mouse_event(up, 0, 0, 0, 0)
 
 
+def press_combo(vks: list[int]) -> None:
+    """Tiene premuti i tasti in ordine e li rilascia al contrario, come farebbe una mano."""
+    user32 = ctypes.windll.user32
+    KEYEVENTF_KEYUP = 0x0002
+    for vk in vks:
+        user32.keybd_event(vk, 0, 0, 0)
+        time.sleep(0.05)
+    time.sleep(0.12)
+    for vk in reversed(vks):
+        user32.keybd_event(vk, 0, KEYEVENTF_KEYUP, 0)
+        time.sleep(0.05)
+
+
 def tap_key(vk: int) -> None:
     user32 = ctypes.windll.user32
     user32.keybd_event(vk, 0, 0, 0)
@@ -1311,6 +1324,16 @@ def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_t
             mouse_move(screen_w - offset, int(step.get("y", screen_h // 2)))
         elif kind == "key_escape":
             tap_key(0x1B)
+        elif kind == "key_combo":
+            keys = str(step.get("keys", "")).lower().split("+")
+            vk_map = {"win": 0x5B, "ctrl": 0x11, "alt": 0x12, "shift": 0x10,
+                      "esc": 0x1B, "c": 0x43}
+            for key in keys:
+                if key.strip() not in vk_map:
+                    log(f"Unknown key in combo: {key}")
+                    break
+            else:
+                press_combo([vk_map[k.strip()] for k in keys])
         elif kind == "screenshot":
             name = step.get("name", f"extra-{len(screenshots_taken)+1}.png")
             out = os.path.join(RESULTS_DIR, name)

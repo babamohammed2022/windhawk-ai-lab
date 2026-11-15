@@ -85,6 +85,34 @@
     },
     {
       "type": "wait",
+      "ms": 600
+    },
+    {
+      "type": "key_combo",
+      "keys": "win+c"
+    },
+    {
+      "type": "wait",
+      "ms": 1200
+    },
+    {
+      "type": "screenshot",
+      "name": "14-after-win-c.png"
+    },
+    {
+      "type": "assert",
+      "name": "bar-opens-on-win-c",
+      "expect": "present",
+      "classes": [
+        "WhCharmsBarPortRail"
+      ],
+      "visibility": "visible"
+    },
+    {
+      "type": "key_escape"
+    },
+    {
+      "type": "wait",
       "ms": 700
     },
     {
