@@ -1,0 +1,22 @@
+{
+  "modFile": "mods/active_mod.wh.cpp",
+  "restartExplorerOnLoad": true,
+  "warmupSeconds": 20,
+  "openTestWindows": true,
+  "settings": {},
+  "actions": [
+    { "type": "screenshot", "name": "01-desktop.png" },
+    { "type": "assert", "name": "taskbar-exists", "expect": "present", "family": "taskbar" },
+    { "type": "click_start_button" },
+    { "type": "wait", "ms": 1500 },
+    { "type": "screenshot", "name": "02-start-menu.png" },
+    { "type": "key_escape" },
+    { "type": "wait", "ms": 800 },
+    { "type": "right_click_taskbar_empty" },
+    { "type": "wait", "ms": 1200 },
+    { "type": "screenshot", "name": "03-taskbar-menu.png" },
+    { "type": "key_escape" },
+    { "type": "wait", "ms": 600 },
+    { "type": "assert", "name": "taskbar-survived", "expect": "present", "family": "taskbar" }
+  ]
+}

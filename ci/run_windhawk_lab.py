@@ -265,6 +265,28 @@ def list_visible_windows(limit: int = 40) -> list[dict]:
     return out
 
 
+# Classi note per nome: servono alle asserzioni, cosi' uno scenario puo' dire "deve esserci
+# una finestra di questa famiglia" senza elencare ogni variante.
+KNOWN_WINDOW_FAMILIES = {
+    "charms": ("WhCharmsBar", "CharmsBar"),
+    "taskbar": ("Shell_TrayWnd", "Shell_SecondaryTrayWnd", "WhTaskbar"),
+    "start_menu": ("Windows.UI.Core.CoreWindow", "WhStartMenu", "Start"),
+    "flyout": ("WhCharmsBarPortVolumeFlyout", "WhCharmsBarPortMenu", "WhCharmsBarPortSettingsPane"),
+}
+
+
+def enum_all_windows() -> list[dict]:
+    """Tutte le finestre top-level visibili, con classe, PID, rettangolo e titolo."""
+    return list_visible_windows(limit=400)
+
+
+def windows_of_family(family: str, windows: list[dict] | None = None) -> list[dict]:
+    prefixes = KNOWN_WINDOW_FAMILIES.get(family, (family,))
+    windows = windows if windows is not None else enum_all_windows()
+    return [w for w in windows
+            if any(w["class"] == p or w["class"].startswith(p) for p in prefixes)]
+
+
 def enum_mod_windows() -> list[dict]:
     """Elenca le finestre visibili della mod, per nome di classe: un fatto, non un'impressione."""
     user32 = ctypes.windll.user32
@@ -526,6 +548,135 @@ def compile_mod_dll(wh: dict, meta: dict, mod_path: str, dll_out_path: str) -> t
     return ok, combined
 
 
+
+# --------------------------------------------------------------------------------------
+# Engine di Windhawk: registro, servizio e log
+# --------------------------------------------------------------------------------------
+WH_REG_ROOT = r"HKLM\SOFTWARE\Windhawk"
+WH_REG_MODS = WH_REG_ROOT + r"\Engine\Mods"
+
+
+def _reg(*args) -> tuple[int, str]:
+    r = subprocess.run(["reg", *args], capture_output=True, text=True, errors="replace")
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+def write_engine_registry(wh: dict, meta: dict, dll_name: str, dll_out_path: str) -> None:
+    """Registra la mod nel registro dell'engine: senza questa chiave la mod non viene caricata."""
+    mod_id = meta["id"]
+    settings = {k: str(v) for k, v in (meta.get("defaultSettings") or {}).items()}
+    values = {
+        "LibraryFileName": dll_name,
+        "Version": meta["version"],
+        "Disabled": "0",
+        "LoggingEnabled": "1",
+        "DebugLoggingEnabled": "1",
+    }
+    if meta.get("include"):
+        values["Include"] = ";".join(meta["include"])
+    if meta.get("exclude"):
+        values["Exclude"] = ";".join(meta["exclude"])
+    if meta.get("architecture"):
+        values["Architecture"] = ";".join(meta["architecture"])
+
+    _reg("add", WH_REG_ROOT, "/f")
+    _reg("add", WH_REG_MODS, "/f")
+    key = WH_REG_MODS + "\\" + mod_id
+    _reg("add", key, "/f")
+    for name, value in values.items():
+        _reg("add", key, "/v", name, "/t", "REG_SZ", "/d", value, "/f")
+    # La mod compiled va dove l'engine la cerca: Data\Engine\Mods\64.
+    _reg("add", key + r"\Settings", "/f")
+    for name, value in settings.items():
+        _reg("add", key + r"\Settings", "/v", name, "/t", "REG_SZ", "/d", value, "/f")
+    log(f"Registry: {key} -> {values}")
+    # Copia anche la DLL nella cartella della mod, nel caso l'engine la cerchi li'.
+    mod_dir = os.path.join(wh["engine_appdata"], "Mods", "64")
+    os.makedirs(mod_dir, exist_ok=True)
+    try:
+        import shutil
+        shutil.copy2(dll_out_path, os.path.join(mod_dir, dll_name))
+    except Exception as exc:  # noqa: BLE001
+        log(f"Could not copy the DLL next to the engine: {exc}")
+
+
+def remove_engine_registry(meta: dict) -> None:
+    _reg("delete", WH_REG_MODS + "\\" + meta["id"], "/f")
+
+
+def dump_engine_ini(wh: dict) -> None:
+    """Salva engine.ini e settings.ini nei risultati: servono a capire come e' configurato l'engine."""
+    for name in ("engine.ini", "settings.ini"):
+        src = os.path.join(wh["engine_appdata"], name)
+        if os.path.isfile(src):
+            try:
+                with open(src, "rb") as fh:
+                    raw = fh.read()
+                text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe") else "utf-8", "replace")
+                with open(os.path.join(RESULTS_DIR, f"engine-{name}"), "w", encoding="utf-8") as out:
+                    out.write(text)
+            except Exception as exc:  # noqa: BLE001
+                log(f"Could not dump {name}: {exc}")
+
+
+def start_engine(wh: dict) -> None:
+    """Avvia l'engine di Windhawk come fa l'installer, non con -tray-only."""
+    exe = wh["windhawk_exe"]
+    for args in (["-service-start"], ["-service"], ["-tray-only"]):
+        log(f"windhawk.exe {' '.join(args)}")
+        proc = subprocess.Popen([exe, *args], cwd=WINDHAWK_DIR,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(6)
+        if proc.poll() is None:
+            log(f"Windhawk still running with {' '.join(args)}")
+            break
+        log(f"windhawk.exe {' '.join(args)} exited with {proc.returncode}")
+
+
+def collect_engine_logs(wh: dict) -> str:
+    """L'engine scrive i log su disco: sono la fonte vera, OutputDebugString non basta."""
+    chunks = []
+    roots = [wh["engine_appdata"], WINDHAWK_DIR, os.path.join(WINDHAWK_DIR, "Data")]
+    for root in roots:
+        for pattern in ("**/*.log", "**/log/*", "**/logs/*"):
+            for path in glob.glob(os.path.join(root, pattern), recursive=True):
+                if not os.path.isfile(path):
+                    continue
+                try:
+                    with open(path, "rb") as fh:
+                        raw = fh.read()
+                    text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe") else "utf-8", "replace")
+                except Exception:  # noqa: BLE001
+                    continue
+                tail = "\n".join(text.splitlines()[-200:])
+                chunks.append(f"===== {path} =====\n{tail}")
+    return "\n\n".join(chunks)
+
+
+def wait_for_target_process(meta: dict, timeout: float = 40.0) -> list[int]:
+    """Aspetta che i processi target (explorer.exe) esistano, e ne restituisce i PID."""
+    targets = [t for t in (meta.get("include") or []) if not t.startswith("*")]
+    if not targets:
+        return []
+    deadline = time.time() + timeout
+    found: list[int] = []
+    while time.time() < deadline:
+        pids = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True,
+                              text=True, errors="replace").stdout
+        found = []
+        for line in pids.splitlines():
+            parts = [p.strip('"') for p in line.split('","')]
+            if len(parts) >= 2 and parts[0].lower() in targets:
+                try:
+                    found.append(int(parts[1]))
+                except ValueError:
+                    pass
+        if found:
+            return found
+        time.sleep(2)
+    return found
+
+
 def write_portable_mod_ini(wh: dict, meta: dict, dll_name: str, overrides: dict) -> str:
     appdata = wh["engine_appdata"]
     mods_dir = os.path.join(appdata, "Mods")
@@ -638,6 +789,66 @@ def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_t
                 screenshots_taken.append(name)
 
 
+
+# --------------------------------------------------------------------------------------
+# Validazione: lo scenario dichiara cosa deve succedere, il laboratorio lo verifica
+# --------------------------------------------------------------------------------------
+def snapshot_state() -> dict:
+    """Fotografia oggettiva dello stato: finestre della mod, tray, processi."""
+    wins = enum_mod_windows()
+    every = enum_all_windows()
+    return {
+        "mod_windows": wins,
+        "mod_window_classes": sorted({w["class"] for w in wins}),
+        "all_windows": every,
+        "tray_windows": [w for w in every if w["class"] in ("Shell_TrayWnd", "Shell_SecondaryTrayWnd")],
+        "explorer_pids": explorer_pids(),
+    }
+
+
+def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
+                 screenshots_taken: list[str]) -> list[dict]:
+    """Esegue gli step e valuta le asserzioni, restituendo i risultati ordinati."""
+    results = []
+    for index, step in enumerate(actions):
+        kind = step.get("type", "")
+        if kind == "assert":
+            expect = step.get("expect", "present")
+            classes = step.get("classes")
+            family = step.get("family")
+            state = snapshot_state()
+            present = state["mod_window_classes"]
+            if family:
+                present = sorted({w["class"] for w in windows_of_family(family, state["all_windows"])})
+            if classes:
+                present = [c for c in present if c in classes]
+            if expect == "present":
+                ok = bool(present)
+            elif expect == "absent":
+                ok = not present
+            else:  # pragma: no cover - errore di scenario
+                raise RuntimeError(f"Unknown expectation: {expect}")
+            entry = {
+                "step": index,
+                "name": step.get("name", f"assert-{index}"),
+                "expect": expect,
+                "classes": classes,
+                "family": family,
+                "found": present,
+                "ok": ok,
+            }
+            results.append(entry)
+            log(f"ASSERT {entry['name']}: {expect} {classes or 'any mod window'} -> "
+                f"{'PASS' if ok else 'FAIL'} (found {present})")
+            if not ok and step.get("screenshotOnFailure", True):
+                name = step.get("screenshot", f"{index:02d}-failed-{entry['name']}.png")
+                if take_screenshot(os.path.join(RESULTS_DIR, name)):
+                    screenshots_taken.append(name)
+            continue
+        run_actions([step], screen_w, screen_h, screenshots_taken)
+    return results
+
+
 def main() -> int:
     os.makedirs(RESULTS_DIR, exist_ok=True)
     for old in glob.glob(os.path.join(RESULTS_DIR, "*")):
@@ -710,12 +921,17 @@ def main() -> int:
         screenshots.append("01-before-mod.png")
 
     write_portable_mod_ini(wh, meta, dll_name, scenario.get("settings", {}))
+    # L'engine non legge l'ini da solo: la lista delle mod vive nel registro
+    # (HKLM\SOFTWARE\Windhawk), quindi la si scrive li'. Prima questa riga mancava ed
+    # e' il motivo per cui la mod non veniva mai caricata.
+    write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
+    dump_engine_ini(wh)
 
     dbg_proc = subprocess.Popen([dbg_exe, dbg_log_path])
     time.sleep(0.5)
 
-    log("Starting Windhawk Portable daemon (-tray-only)...")
-    subprocess.Popen([wh["windhawk_exe"], "-tray-only"], cwd=WINDHAWK_DIR)
+    log("Starting the Windhawk engine (it needs to run as a service)...")
+    start_engine(wh)
 
     if scenario.get("restartExplorerOnLoad", False):
         time.sleep(2.0)
@@ -723,15 +939,23 @@ def main() -> int:
         time.sleep(1.0)
         subprocess.Popen(["explorer.exe"])
 
+    target_pids = wait_for_target_process(meta)
+    log(f"Target processes running: {target_pids}")
+
     warmup = float(scenario.get("warmupSeconds", 8))
     log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
     time.sleep(warmup)
+
+    engine_logs = collect_engine_logs(wh)
+    with open(os.path.join(RESULTS_DIR, "engine-logs.txt"), "w", encoding="utf-8") as f:
+        f.write(engine_logs or "(no engine log files found)\n")
+    log(f"Engine logs collected: {len(engine_logs)} characters")
 
     trays_during = enum_tray_windows()
     if take_screenshot(os.path.join(RESULTS_DIR, "02-mod-active.png")):
         screenshots.append("02-mod-active.png")
 
-    run_actions(scenario.get("actions", []), screen_w, screen_h, screenshots)
+    assertions = run_scenario(scenario.get("actions", []), screen_w, screen_h, screenshots)
 
     mod_windows = enum_mod_windows()
     diag = {
@@ -757,7 +981,12 @@ def main() -> int:
     time.sleep(2.5)
     subprocess.run([wh["windhawk_exe"], "-service-stop"], capture_output=True)
     subprocess.run(["taskkill", "/F", "/IM", "windhawk.exe"], capture_output=True)
+    remove_engine_registry(meta)
     time.sleep(2.0)
+
+    engine_logs += "\n\n===== after unload =====\n" + collect_engine_logs(wh)
+    with open(os.path.join(RESULTS_DIR, "engine-logs.txt"), "w", encoding="utf-8") as f:
+        f.write(engine_logs or "(no engine log files found)\n")
 
     trays_after = enum_tray_windows()
     if take_screenshot(os.path.join(RESULTS_DIR, "99-after-unload.png")):
@@ -785,7 +1014,21 @@ def main() -> int:
             dbg_lines = f.readlines()
             dbg_tail = "".join(dbg_lines[-120:])
 
-    status_badge = "✅ `PASS (Compiled & Loaded, 0 Crashes)`" if not crashes else "⚠️ `CRASH_DETECTED_IN_EVENT_LOG`"
+    failed_assertions = [a for a in assertions if not a["ok"]]
+    if crashes:
+        status_badge = "⚠️ `CRASH_DETECTED_IN_EVENT_LOG`"
+        verdict = "FAIL"
+    elif failed_assertions:
+        status_badge = f"❌ `{len(failed_assertions)} ASSERTION(S) FAILED`"
+        verdict = "FAIL"
+    elif assertions:
+        status_badge = f"✅ `PASS ({len(assertions)} assertions, 0 crashes)`"
+        verdict = "PASS"
+    else:
+        status_badge = "✅ `PASS (Compiled & Loaded, 0 Crashes)`"
+        verdict = "PASS"
+    with open(os.path.join(RESULTS_DIR, "verdict.txt"), "w", encoding="utf-8") as f:
+        f.write(verdict + "\n")
 
     report = [
         f"# Windhawk AI Testbench Report — `{meta['id']}` (`v{meta['version']}`)",
@@ -796,7 +1039,12 @@ def main() -> int:
         f"- **Mod Source:** `{mod_rel}`",
         f"- **Screenshots Captured:** {', '.join(f'`{s}`' for s in screenshots)}",
         "",
-        "## Mod Windows (`WhCharmsBar*`) After the Scenario",
+        "## Assertions",
+        "```json",
+        json.dumps(assertions, indent=2),
+        "```",
+        "",
+        "## Mod Windows After the Scenario",
         "```json",
         json.dumps(mod_windows, indent=2),
         "```",
@@ -814,6 +1062,11 @@ def main() -> int:
         "## Windows Application Crash Check (Event IDs 1000/1001/1002)",
         "```text",
         crashes if crashes else "No application crashes or hangs detected during the session.",
+        "```",
+        "",
+        "## Engine Log (files on disk)",
+        "```text",
+        (engine_logs[-6000:] if engine_logs else "(no engine log files found)"),
         "```",
         "",
         "## `Wh_Log` / `OutputDebugString` Tail (last 120 lines)",
