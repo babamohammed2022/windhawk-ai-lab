@@ -1,29 +1,32 @@
 {
   "modFile": "mods/active_mod.wh.cpp",
   "restartExplorerOnLoad": false,
-  "warmupSeconds": 8,
-  "openTestWindows": true,
+  "warmupSeconds": 12,
+  "openTestWindows": false,
   "settings": {
-    "searchMode": "box",
-    "combineButtons": "always",
-    "taskbarStyle": "acrylic",
-    "taskbarEdge": "bottom",
-    "smallTaskbarButtons": false,
-    "showTaskViewButton": true,
-    "showClockSeconds": false,
-    "previewMode": false
+    "activationMode": "edgeOnly",
+    "edgeActivation": true,
+    "edgeStagedGesture": false,
+    "edgeHintDelayMs": 200,
+    "useWinC": true,
+    "charmsEnabled": true,
+    "animationsEnabled": true,
+    "paneEngineOn": true,
+    "paneThemeSlide": true
   },
   "actions": [
-    { "type": "move_start_button" },
-    { "type": "wait", "ms": 1200 },
-    { "type": "screenshot", "name": "03-hover-start-win10.png" },
-    { "type": "move", "x": 365, "y": -18 },
-    { "type": "wait", "ms": 1500 },
-    { "type": "screenshot", "name": "04-hover-app-thumbnail.png" },
-    { "type": "right_click_taskbar_empty" },
-    { "type": "wait", "ms": 1200 },
-    { "type": "screenshot", "name": "05-context-menu.png" },
+    { "type": "screenshot", "name": "10-desktop-clean.png" },
+    { "type": "edge_gesture_up", "offset": 10, "span": 300, "step": 8, "dragMs": 500 },
+    { "type": "wait", "ms": 900 },
+    { "type": "screenshot", "name": "11-after-edge-up-outside-strip.png" },
+    { "type": "move", "x": 40, "y": 40 },
+    { "type": "wait", "ms": 800 },
+    { "type": "edge_hold", "offset": 1, "ms": 900 },
+    { "type": "screenshot", "name": "12-bar-should-be-open.png" },
+    { "type": "wait", "ms": 600 },
+    { "type": "screenshot", "name": "13-bar-still-open.png" },
     { "type": "key_escape" },
-    { "type": "wait", "ms": 500 }
+    { "type": "wait", "ms": 800 },
+    { "type": "screenshot", "name": "14-after-escape.png" }
   ]
 }

@@ -216,6 +216,34 @@ $bmp.Dispose()
     return os.path.isfile(out_path)
 
 
+def enum_mod_windows() -> list[dict]:
+    """Elenca le finestre visibili della mod, per nome di classe: un fatto, non un'impressione."""
+    user32 = ctypes.windll.user32
+    found = []
+
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        cls_buf = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls_buf, 256)
+        cls_name = cls_buf.value
+        if cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar"):
+            pid = wintypes.DWORD(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            r = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+            found.append({
+                "class": cls_name,
+                "pid": int(pid.value),
+                "visible": bool(user32.IsWindowVisible(hwnd)),
+                "rect": [r.left, r.top, r.right, r.bottom],
+            })
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(cb), 0)
+    return found
+
+
 def enum_tray_windows() -> list[dict]:
     """Inspect all top-level Shell_TrayWnd and SecondaryTrayWnd windows (owner PID, visibility, rect)."""
     user32 = ctypes.windll.user32
@@ -321,8 +349,20 @@ def ensure_windhawk_installed() -> dict:
     engine_dir = os.path.dirname(engine_ini)
     engine_ver = os.path.basename(engine_dir)
 
+    # engine.ini e' scritto in UTF-16LE da Windhawk: decodificalo in base al BOM, altrimenti
+    # configparser esplode con UnicodeDecodeError sul primo byte 0xFF.
     cfg = configparser.ConfigParser()
-    cfg.read(engine_ini, encoding="utf-8-sig")
+    with open(engine_ini, "rb") as fh:
+        raw_ini = fh.read()
+    if raw_ini.startswith(b"\xff\xfe"):
+        ini_text = raw_ini.decode("utf-16-le", errors="replace")
+    elif raw_ini.startswith(b"\xef\xbb\xbf"):
+        ini_text = raw_ini.decode("utf-8-sig", errors="replace")
+    else:
+        ini_text = raw_ini.decode("utf-8", errors="replace")
+    if not ini_text.lstrip().startswith("["):
+        ini_text = "[Storage]\n" + ini_text
+    cfg.read_string(ini_text)
     rel_appdata = cfg.get("Storage", "AppDataPath", fallback=r"..\..\Data\Engine")
     engine_appdata = os.path.normpath(os.path.join(engine_dir, rel_appdata))
 
@@ -477,6 +517,31 @@ def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_t
                 screen_h + ry if ry < 0 else ry,
                 right=bool(step.get("right", False)),
             )
+        elif kind == "edge_gesture_up":
+            # Risale lungo il bordo destro: offset=1 sta DENTRO la striscia di attivazione,
+            # offset>=3 ne sta fuori. Serve a provare che la barra non si apra per sbaglio.
+            offset = int(step.get("offset", 1))
+            step_px = int(step.get("step", 8))
+            span = int(step.get("span", 300))
+            duration = float(step.get("dragMs", 400))
+            x = screen_w - offset
+            y = screen_h // 2 + span
+            mouse_move(x, y)
+            time.sleep(0.25)
+            steps = max(1, span // step_px)
+            pause = duration / 1000.0 / steps
+            while y >= screen_h // 2 - span:
+                mouse_move(x, y)
+                y -= step_px
+                time.sleep(pause)
+        elif kind == "edge_hold":
+            # Sosta sul bordo destro per ms millisecondi (dentro la striscia).
+            offset = int(step.get("offset", 1))
+            mouse_move(screen_w - offset, screen_h // 2)
+            time.sleep(step.get("ms", 900) / 1000.0)
+        elif kind == "move_to_right_edge":
+            offset = int(step.get("offset", 1))
+            mouse_move(screen_w - offset, int(step.get("y", screen_h // 2)))
         elif kind == "key_escape":
             tap_key(0x1B)
         elif kind == "screenshot":
@@ -581,6 +646,11 @@ def main() -> int:
 
     run_actions(scenario.get("actions", []), screen_w, screen_h, screenshots)
 
+    mod_windows = enum_mod_windows()
+    with open(os.path.join(RESULTS_DIR, "mod-windows.json"), "w", encoding="utf-8") as f:
+        json.dump(mod_windows, f, indent=2)
+    log(f"Mod windows after the scenario: {mod_windows}")
+
     crashes = query_recent_crashes(start_time)
 
     log("Unloading mod and stopping Windhawk...")
@@ -628,6 +698,11 @@ def main() -> int:
         f"- **OS & Screen:** `{os_ver}` (`{screen_w}x{screen_h}`)",
         f"- **Mod Source:** `{mod_rel}`",
         f"- **Screenshots Captured:** {', '.join(f'`{s}`' for s in screenshots)}",
+        "",
+        "## Mod Windows (`WhCharmsBar*`) After the Scenario",
+        "```json",
+        json.dumps(mod_windows, indent=2),
+        "```",
         "",
         "## Taskbar Windows (`Shell_TrayWnd`) Telemetry",
         f"- **Before mod:** `{json.dumps(trays_before)}`",
