@@ -707,6 +707,38 @@ def restart_engine_service(timeout: float = 40.0) -> bool:
     return False
 
 
+def dump_mod_state(wh: dict, pid: int, meta: dict) -> dict:
+    """Le tre domande che contano: la mod e' nel registro, i file sono al loro posto,
+    e soprattutto la DLL e' dentro explorer.exe? Se la DLL non e' caricata il problema
+    e' l'iniezione; se e' caricata ma non ci sono finestre il problema e' la mod."""
+    state = {"registry": {}, "files": [], "loaded_modules": [], "target_pid": pid}
+    for name in ("LibraryFileName", "Version", "Disabled", "Include", "Architecture"):
+        rc, out = _reg("query", WH_REG_MODS + "\\" + meta["id"], "/v", name)
+        state["registry"][name] = (out.strip().splitlines()[-1].strip() if rc == 0 and out.strip() else "(missing)")
+    for root, dirs, files in os.walk(os.path.join(wh["engine_appdata"])):
+        depth = root[len(wh["engine_appdata"]):].count(os.sep)
+        dirs[:] = [] if depth > 2 else dirs
+        for name in files:
+            state["files"].append(os.path.join(root, name).replace(wh["engine_appdata"], "<EA>"))
+    if pid:
+        ps = (
+            "$p = Get-Process -Id %d -ErrorAction SilentlyContinue;"
+            "if ($p) { $p.Modules | ForEach-Object { $_.ModuleName } }" % pid
+        )
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                           capture_output=True, text=True, errors="replace")
+        mods = [line.strip() for line in (r.stdout or "").splitlines() if line.strip()]
+        state["loaded_modules"] = mods
+        state["mod_dll_loaded"] = any(meta["id"] in m.lower() or "charms" in m.lower() for m in mods)
+        log(f"explorer.exe has {len(mods)} modules; mod DLL loaded: {state['mod_dll_loaded']}")
+        if not state["mod_dll_loaded"]:
+            log("Modules seen: " + ", ".join(sorted(mods)[:40]))
+    for name in sorted(state["files"]):
+        log(f"  <EA>{name.replace('<EA>', '')}")
+    log(f"Registry now: {state['registry']}")
+    return state
+
+
 def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
     """Via ufficiale: windhawk-cli registra il servizio, copia la mod e la abilita.
 
@@ -1194,6 +1226,11 @@ def main() -> int:
     warmup = float(scenario.get("warmupSeconds", 8))
     log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
     time.sleep(warmup)
+
+    # Il controllo che decide tutto: la DLL e' dentro explorer.exe o no?
+    mod_state = dump_mod_state(wh, target_pids[0] if target_pids else 0, meta)
+    with open(os.path.join(RESULTS_DIR, "mod-state.json"), "w", encoding="utf-8") as f:
+        json.dump(mod_state, f, indent=2)
 
     engine_logs = read_debug_log_tail(dbg_log_path) or collect_engine_logs(wh)
     engine_facts = classify_engine_log(engine_logs)
