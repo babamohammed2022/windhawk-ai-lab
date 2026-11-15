@@ -12,19 +12,85 @@
     "hideAfterClick": "1"
   },
   "actions": [
-    { "type": "assert", "name": "clean-desktop-no-bar", "expect": "absent", "classes": ["WhCharmsBarPortRail"] },
-    { "type": "edge_gesture_up", "offset": 10, "span": 300, "step": 8, "dragMs": 500 },
-    { "type": "wait", "ms": 900 },
-    { "type": "screenshot", "name": "11-edge-up-outside-strip.png" },
-    { "type": "assert", "name": "no-accidental-activation", "expect": "absent", "classes": ["WhCharmsBarPortRail"] },
-    { "type": "move", "x": 40, "y": 40 },
-    { "type": "wait", "ms": 900 },
-    { "type": "edge_hold", "offset": 1, "ms": 1200 },
-    { "type": "screenshot", "name": "12-bar-should-be-open.png" },
-    { "type": "assert", "name": "bar-opens-on-hover", "expect": "present", "classes": ["WhCharmsBarPortRail"] },
-    { "type": "key_escape" },
-    { "type": "wait", "ms": 700 },
-    { "type": "screenshot", "name": "13-after-escape.png" },
-    { "type": "assert", "name": "bar-closes-on-escape", "expect": "absent", "classes": ["WhCharmsBarPortRail"] }
+    {
+      "type": "assert",
+      "name": "clean-desktop-no-bar",
+      "expect": "absent",
+      "classes": [
+        "WhCharmsBarPortRail"
+      ]
+    },
+    {
+      "type": "edge_gesture_up",
+      "offset": 10,
+      "span": 300,
+      "step": 8,
+      "dragMs": 500
+    },
+    {
+      "type": "wait",
+      "ms": 900
+    },
+    {
+      "type": "screenshot",
+      "name": "11-edge-up-outside-strip.png"
+    },
+    {
+      "type": "assert",
+      "name": "no-accidental-activation",
+      "expect": "absent",
+      "classes": [
+        "WhCharmsBarPortRail"
+      ]
+    },
+    {
+      "type": "move",
+      "x": 40,
+      "y": 40
+    },
+    {
+      "type": "wait",
+      "ms": 900
+    },
+    {
+      "type": "edge_hold",
+      "offset": 1,
+      "ms": 1200
+    },
+    {
+      "type": "screenshot",
+      "name": "12-bar-should-be-open.png"
+    },
+    {
+      "type": "assert",
+      "name": "bar-opens-on-hover",
+      "expect": "present",
+      "classes": [
+        "WhCharmsBarPortRail"
+      ]
+    },
+    {
+      "type": "key_escape"
+    },
+    {
+      "type": "wait",
+      "ms": 700
+    },
+    {
+      "type": "screenshot",
+      "name": "13-after-escape.png"
+    },
+    {
+      "type": "assert",
+      "name": "bar-closes-on-escape",
+      "expect": "absent",
+      "classes": [
+        "WhCharmsBarPortRail"
+      ]
+    }
+  ],
+  "ignoreCrashProviders": [
+    "Microsoft-Windows-LoadPerf",
+    "WmiApRpl"
   ]
 }

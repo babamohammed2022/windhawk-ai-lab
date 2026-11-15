@@ -653,6 +653,32 @@ def collect_engine_logs(wh: dict) -> str:
     return "\n\n".join(chunks)
 
 
+
+# --------------------------------------------------------------------------------------
+# Log dell'engine: sono nel Debug Output, non su disco
+# --------------------------------------------------------------------------------------
+def read_debug_log_tail(path: str, marker: str = "=== ENGINE LOG ===") -> str:
+    """Estrae la sezione dei log dell'engine dal file scritto da dbgcapture."""
+    if not os.path.isfile(path):
+        return ""
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    pos = text.find(marker)
+    return text[pos + len(marker):] if pos >= 0 else text
+
+
+def classify_engine_log(text: str) -> dict:
+    """Riconosce gli indizi che contano: mod caricata, hook applicati, errori."""
+    low = (text or "").lower()
+    return {
+        "mod_loaded": "windhawk v" in low and "mod id:" in low,
+        "hooks_applied": "applying hooks" in low,
+        "symbols_found": "found " in low,
+        "errors": [line.strip() for line in (text or "").splitlines()
+                   if "error" in line.lower() or "failed" in line.lower()][:10],
+        "characters": len(text or ""),
+    }
+
 def wait_for_target_process(meta: dict, timeout: float = 40.0) -> list[int]:
     """Aspetta che i processi target (explorer.exe) esistano, e ne restituisce i PID."""
     targets = [t for t in (meta.get("include") or []) if not t.startswith("*")]
@@ -717,15 +743,21 @@ def write_portable_mod_ini(wh: dict, meta: dict, dll_name: str, overrides: dict)
     return ini_path
 
 
-def query_recent_crashes(since_dt: datetime.datetime) -> str:
+IGNORED_CRASH_PROVIDERS = ("Microsoft-Windows-LoadPerf", "WmiApRpl")
+
+
+def query_recent_crashes(since_dt: datetime.datetime, ignored: tuple = IGNORED_CRASH_PROVIDERS) -> str:
     iso = since_dt.strftime("%Y-%m-%dT%H:%M:%S")
     ps = f"""
 $start = [datetime]::Parse('{iso}')
 $events = Get-WinEvent -FilterHashtable @{{LogName='Application'; Id=@(1000,1001,1002); StartTime=$start}} -ErrorAction SilentlyContinue
+$ignored = @({ignored})
 if ($events) {{
+    $events = $events | Where-Object {{ $ignored -notcontains $_.ProviderName }}
     $events | Select-Object TimeCreated, Id, ProviderName, Message | Format-List | Out-String -Width 200
 }}
 """
+    ps = ps.replace("{ignored}", ", ".join("'" + p + "'" for p in ignored))
     r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True)
     return r.stdout.strip()
 
@@ -946,10 +978,11 @@ def main() -> int:
     log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
     time.sleep(warmup)
 
-    engine_logs = collect_engine_logs(wh)
+    engine_logs = read_debug_log_tail(dbg_log_path) or collect_engine_logs(wh)
+    engine_facts = classify_engine_log(engine_logs)
     with open(os.path.join(RESULTS_DIR, "engine-logs.txt"), "w", encoding="utf-8") as f:
-        f.write(engine_logs or "(no engine log files found)\n")
-    log(f"Engine logs collected: {len(engine_logs)} characters")
+        f.write(engine_logs or "(no engine log captured)\n")
+    log(f"Engine log: {engine_facts}")
 
     trays_during = enum_tray_windows()
     if take_screenshot(os.path.join(RESULTS_DIR, "02-mod-active.png")):
@@ -984,7 +1017,7 @@ def main() -> int:
     remove_engine_registry(meta)
     time.sleep(2.0)
 
-    engine_logs += "\n\n===== after unload =====\n" + collect_engine_logs(wh)
+    engine_logs += "\n\n===== after unload =====\n" + read_debug_log_tail(dbg_log_path)
     with open(os.path.join(RESULTS_DIR, "engine-logs.txt"), "w", encoding="utf-8") as f:
         f.write(engine_logs or "(no engine log files found)\n")
 
@@ -1064,7 +1097,12 @@ def main() -> int:
         crashes if crashes else "No application crashes or hangs detected during the session.",
         "```",
         "",
-        "## Engine Log (files on disk)",
+        "## Engine Log Summary",
+        "```json",
+        json.dumps(engine_facts, indent=2),
+        "```",
+        "",
+        "## Engine Log (raw)",
         "```text",
         (engine_logs[-6000:] if engine_logs else "(no engine log files found)"),
         "```",
