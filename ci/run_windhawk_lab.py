@@ -665,6 +665,7 @@ def install_windhawk_standard() -> dict | None:
         "windhawk_exe": os.path.join(program_files, "windhawk.exe"),
         "engine_dir": engines[-1] if engines else os.path.join(program_files, "Engine"),
         "engine_appdata": os.path.join(program_data, "Engine"),
+        "engine_ver": os.path.basename(engines[-1]) if engines else "",
         "installed": True,
     }
 
