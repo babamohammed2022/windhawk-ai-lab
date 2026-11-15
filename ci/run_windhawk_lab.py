@@ -30,8 +30,15 @@ WINDHAWK_INSTALLER_CACHE = r"C:\WindhawkCache\windhawk_setup_offline.exe"
 
 
 def log(msg: str) -> None:
+    """Stampa su console senza mai fallire: la console di Windows e' cp1252 e un BOM
+    o un carattere CJK farebbero esplodere print()."""
     now = datetime.datetime.now().strftime("%H:%M:%S")
-    print(f"[{now}] {msg}", flush=True)
+    text = str(msg)
+    try:
+        print(f"[{now}] {text}", flush=True)
+    except UnicodeEncodeError:
+        safe = text.encode("ascii", "replace").decode("ascii")
+        print(f"[{now}] {safe}", flush=True)
 
 
 def parse_windhawk_mod(source_text: str) -> dict:
@@ -1010,7 +1017,7 @@ def main() -> int:
                 raw = fh.read()
             for enc in ("utf-16-le", "utf-8-sig", "utf-8"):
                 try:
-                    text = raw.decode(enc)
+                    text = raw.decode(enc).lstrip("\ufeff")
                     break
                 except UnicodeDecodeError:
                     text = raw.decode("latin-1", "replace")
