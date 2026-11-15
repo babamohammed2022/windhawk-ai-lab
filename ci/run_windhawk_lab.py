@@ -980,10 +980,12 @@ def main() -> int:
         screenshots.append("01-before-mod.png")
 
     write_portable_mod_ini(wh, meta, dll_name, scenario.get("settings", {}))
-    # L'engine non legge l'ini da solo: la lista delle mod vive nel registro
-    # (HKLM\SOFTWARE\Windhawk), quindi la si scrive li'. Prima questa riga mancava ed
-    # e' il motivo per cui la mod non veniva mai caricata.
-    write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
+
+    # Prima la via ufficiale: il CLI installa la mod e registra il servizio.
+    cli_ok = install_mod_with_cli(wh, mod_path)
+    if not cli_ok:
+        log("Falling back to the registry: writing the mod entry by hand")
+        write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
     dump_engine_ini(wh)
 
     dbg_proc = subprocess.Popen([dbg_exe, dbg_log_path])
