@@ -790,7 +790,22 @@ def read_engine_log_lines(wh: dict, minutes: int = 10) -> list[str]:
         os.path.join(os.environ.get("USERPROFILE", ""), "AppData", "Local", "Temp",
                      "Windhawk.wh.debug.txt"),
         r"C:\Windows\Temp\Windhawk.wh.debug.txt",
+        os.path.join(wh["engine_appdata"], "Windhawk.wh.debug.txt"),
     ]
+    # Se il nome del file cambia fra versioni, si cerca per estensione nelle cartelle
+    # temporanee invece di scommettere su un nome.
+    for folder in {os.environ.get("TEMP", ""),
+                   os.path.join(os.environ.get("USERPROFILE", ""), "AppData", "Local", "Temp"),
+                   r"C:\Windows\Temp", wh["engine_appdata"]}:
+        if folder and os.path.isdir(folder):
+            try:
+                for name in os.listdir(folder):
+                    if name.lower().startswith("windhawk") and name.lower().endswith(".txt"):
+                        candidates.append(os.path.join(folder, name))
+            except Exception:  # noqa: BLE001
+                pass
+    seen = set()
+    candidates = [c for c in candidates if c and not (c in seen or seen.add(c))]
     lines: list[str] = []
     for path in candidates:
         if not path or not os.path.isfile(path):
@@ -1413,6 +1428,12 @@ def main() -> int:
     with open(os.path.join(RESULTS_DIR, "install-layout.json"), "w", encoding="utf-8") as f:
         json.dump(layout, f, indent=2)
     log(f"Executables found: {layout['exes']}")
+    # Prima di tutto: com'e' configurato il logging dell'applicazione. Wh_Log passa dal
+    # logger dell'engine, che sta zitto finche' LoggingVerbosity e' 0.
+    rc_v, out_v = _reg("query", WH_REG_ROOT + r"\Settings", "/v", "LoggingVerbosity")
+    log(f"App setting LoggingVerbosity: rc={rc_v} "
+        f"{(out_v.strip().splitlines()[-1].strip()[:120] if out_v.strip() else '')}")
+
     # I file di configurazione veri: windhawk.ini dice come si chiama la cartella dei dati,
     # warning.txt dice perche' l'engine non parte (di solito "run the installer first").
     for rel in ("windhawk.ini", os.path.join("AppData", "settings.ini"),
