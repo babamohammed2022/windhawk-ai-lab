@@ -930,7 +930,7 @@ def ensure_tray_daemon(wh: dict) -> dict:
     return {"launched": True, "processes": procs}
 
 
-def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
+def install_mod_with_cli(wh: dict, mod_path: str, mod_id: str = "") -> bool:
     """Installa la mod con windhawk-cli, la via ufficiale (dalla 2.0.0).
 
     Il CLI fa tutto quello che prima cercavo di imitare a mano: compila, mette la DLL
@@ -948,8 +948,9 @@ def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
         return False
     cli = candidates[0]
     log(f"Using {cli}")
-    # Il CLI nomina le mod installate da file "local@<id>": e' l'id da usare nei comandi.
-    mod_id = "local@" + os.path.basename(mod_path).split(".wh.cpp")[0]
+    # Il CLI nomina le mod installate da file "local@<id>": l'id e' quello dichiarato
+    # nell'@id del sorgente, non il nome del file.
+    mod_id = "local@" + (mod_id or os.path.basename(mod_path).split(".wh.cpp")[0])
 
     for args in (
         ["--json", "--arch", "x64", "mod", "install", "--file", mod_path],
@@ -1427,7 +1428,7 @@ def main() -> int:
     write_portable_mod_ini(wh, meta, dll_name, scenario.get("settings", {}))
 
     # Prima la via ufficiale: il CLI installa la mod e registra il servizio.
-    cli_ok = install_mod_with_cli(wh, mod_path)
+    cli_ok = install_mod_with_cli(wh, mod_path, meta["id"])
     if not cli_ok:
         log("Falling back to the registry: writing the mod entry by hand")
         write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
