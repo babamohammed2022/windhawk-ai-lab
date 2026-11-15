@@ -25,6 +25,7 @@ import urllib.request
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 RESULTS_DIR = os.path.join(REPO_ROOT, "results", "latest")
 WINDHAWK_DIR = r"C:\Windhawk"
+WINDHAWK_VERSION = os.environ.get("WINDHAWK_VERSION", "").strip()
 WINDHAWK_INSTALLER_CACHE = r"C:\WindhawkCache\windhawk_setup_offline.exe"
 
 
@@ -317,22 +318,28 @@ def ensure_windhawk_installed() -> dict:
     if not os.path.isfile(os.path.join(WINDHAWK_DIR, "windhawk.exe")):
         os.makedirs(os.path.dirname(WINDHAWK_INSTALLER_CACHE), exist_ok=True)
         if not os.path.isfile(WINDHAWK_INSTALLER_CACHE):
-            log("Fetching latest Windhawk offline installer URL from GitHub...")
-            req = urllib.request.Request(
-                "https://api.github.com/repos/ramensoftware/windhawk/releases/latest",
-                headers={"User-Agent": "Windhawk-AI-Lab/1.0"},
-            )
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                rel = json.loads(resp.read().decode("utf-8"))
-            dl_url = None
-            for asset in rel.get("assets", []):
-                if asset["name"] == "windhawk_setup_offline.exe":
-                    dl_url = asset["browser_download_url"]
+            # Niente chiamate all'API di GitHub: il runner e' condiviso e la quota non
+            # autenticata e' 60 richieste/ora, che il laboratorio esauriva subito (403).
+            # Il redirect .../releases/latest/download/<asset> segue sempre l'ultima
+            # release senza passare dall'API.
+            candidates = [
+                WINDHAWK_VERSION and
+                f"https://github.com/ramensoftware/windhawk/releases/download/{WINDHAWK_VERSION}/windhawk_setup_offline.exe",
+                "https://github.com/ramensoftware/windhawk/releases/latest/download/windhawk_setup_offline.exe",
+                "https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup_offline.exe",
+            ]
+            last_error = None
+            for dl_url in [c for c in candidates if c]:
+                try:
+                    log(f"Downloading {dl_url} ...")
+                    urllib.request.urlretrieve(dl_url, WINDHAWK_INSTALLER_CACHE)
+                    last_error = None
                     break
-            if not dl_url:
-                dl_url = "https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup_offline.exe"
-            log(f"Downloading {dl_url} ...")
-            urllib.request.urlretrieve(dl_url, WINDHAWK_INSTALLER_CACHE)
+                except Exception as exc:  # noqa: BLE001 - si prova il candidato successivo
+                    last_error = exc
+                    log(f"Download failed ({exc}); trying the next source")
+            if last_error is not None:
+                raise RuntimeError(f"Could not download the Windhawk installer: {last_error}")
 
         log(f"Installing Windhawk Portable to {WINDHAWK_DIR} ...")
         subprocess.run(
