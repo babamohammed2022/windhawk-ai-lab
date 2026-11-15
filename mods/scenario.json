@@ -5,7 +5,6 @@
   "openTestWindows": false,
   "settings": {
     "activationMode": "edgeOnly",
-    "edgeActivation": "1",
     "edgeStagedGesture": "0",
     "edgeHintDelayMs": "200",
     "charmsEnabled": "1",

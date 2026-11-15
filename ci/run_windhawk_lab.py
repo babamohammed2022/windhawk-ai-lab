@@ -999,7 +999,24 @@ def install_mod_with_cli(wh: dict, mod_path: str, mod_id: str = "",
             # ini o registro la mod resta sui valori di default, e la scena non prova
             # quello che dice di provare. "settings write" prende un oggetto JSON.
             if settings:
-                payload = json.dumps({k: _coerce_setting(v) for k, v in settings.items()})
+                # "write" sostituisce l'intero oggetto: le chiavi non nominate vengono
+                # rimosse. Si parte quindi dalle impostazioni correnti e si sovrascrive
+                # solo quello che la scena chiede.
+                base: dict = {}
+                rg0 = subprocess.run([cli, "--json", "mod", "settings", "get", mod_id],
+                                     capture_output=True, text=True, errors="replace",
+                                     cwd=wh["windhawk_dir"])
+                try:
+                    base = json.loads(rg0.stdout)["data"]["settings"]
+                except Exception:  # noqa: BLE001
+                    base = {}
+                merged = dict(base)
+                for key, value in settings.items():
+                    if key not in base:
+                        log(f"Scenario setting '{key}' is not a declared setting of the mod: ignored")
+                        continue
+                    merged[key] = _coerce_setting(value)
+                payload = json.dumps(merged)
                 rw = subprocess.run([cli, "--json", "mod", "settings", "write", mod_id, "-"],
                                     input=payload, capture_output=True, text=True,
                                     errors="replace", cwd=wh["windhawk_dir"])
