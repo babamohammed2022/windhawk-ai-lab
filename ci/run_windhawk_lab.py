@@ -422,6 +422,36 @@ class _INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _U)]
 
 
+def probe_input_hooks() -> dict:
+    """Si possono installare gli hook d'input in questa sessione?
+
+    La mod si attiva da WH_MOUSE_LL / WH_KEYBOARD_LL. Se il sistema rifiuta di installarli
+    anche al processo di test, allora un'asserzione sull'hover non misura la mod: misura
+    l'ambiente. Meglio saperlo che dichiarare un falso FAIL.
+    """
+    user32 = ctypes.windll.user32
+    WH_KEYBOARD_LL = 13
+    WH_MOUSE_LL = 14
+    HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM,
+                                  wintypes.LPARAM)
+
+    def proc(nCode, wParam, lParam):
+        return user32.CallNextHookEx(None, nCode, wParam, lParam)
+
+    callback = HOOKPROC(proc)  # tenuto vivo: se il GC lo raccoglie l'hook salta
+    result = {}
+    for name, hook_id in (("WH_KEYBOARD_LL", WH_KEYBOARD_LL), ("WH_MOUSE_LL", WH_MOUSE_LL)):
+        handle = user32.SetWindowsHookExW(hook_id, callback, None, 0)
+        error = ctypes.get_last_error() if not handle else 0
+        result[name] = {"installed": bool(handle), "error": error}
+        if handle:
+            user32.UnhookWindowsHookEx(handle)
+        log(f"{name}: installed={bool(handle)}"
+            + ("" if handle else f" error={error}"))
+    result["elevated"] = bool(user32.IsUserAnAdmin()) if hasattr(user32, "IsUserAnAdmin") else None
+    return result
+
+
 def cursor_pos() -> tuple[int, int] | None:
     """Dove sta il cursore secondo Windows: serve a provare che SendInput ha funzionato."""
     pt = wintypes.POINT()
@@ -1415,7 +1445,7 @@ def snapshot_state() -> dict:
 
 
 def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
-                 screenshots_taken: list[str]) -> list[dict]:
+                 screenshots_taken: list[str], hooks: dict | None = None) -> list[dict]:
     """Esegue gli step e valuta le asserzioni, restituendo i risultati ordinati."""
     results = []
     for index, step in enumerate(actions):
@@ -1442,6 +1472,16 @@ def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
                 ok = not present
             else:  # pragma: no cover - errore di scenario
                 raise RuntimeError(f"Unknown expectation: {expect}")
+            # Un'asserzione che dipende dall'input sintetico non puo' dire "fallita" se
+            # nemmeno il laboratorio riesce a installare gli hook: in quel caso e' "skipped".
+            skipped = False
+            if not ok and step.get("requiresInputHook"):
+                broken = [name for name, info in (hooks or {}).items()
+                          if isinstance(info, dict) and not info.get("installed")]
+                if len(broken) == 2:
+                    skipped = True
+                    log(f"ASSERT {step.get('name')}: SKIPPED, the environment refuses "
+                        f"low-level input hooks ({broken})")
             entry = {
                 "step": index,
                 "name": step.get("name", f"assert-{index}"),
@@ -1451,6 +1491,7 @@ def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
                 "visibility": scope,
                 "found": present,
                 "ok": ok,
+                "skipped": skipped,
             }
             results.append(entry)
             log(f"ASSERT {entry['name']}: {expect} {classes or 'any mod window'} "
@@ -1666,7 +1707,12 @@ def main() -> int:
     if take_screenshot(os.path.join(RESULTS_DIR, "02-mod-active.png")):
         screenshots.append("02-mod-active.png")
 
-    assertions = run_scenario(scenario.get("actions", []), screen_w, screen_h, screenshots)
+    hooks = probe_input_hooks()
+    with open(os.path.join(RESULTS_DIR, "input-hooks.json"), "w", encoding="utf-8") as f:
+        json.dump(hooks, f, indent=2)
+
+    assertions = run_scenario(scenario.get("actions", []), screen_w, screen_h, screenshots,
+                              hooks)
 
     mod_windows = enum_mod_windows()
     diag = {
@@ -1725,13 +1771,20 @@ def main() -> int:
             dbg_lines = f.readlines()
             dbg_tail = "".join(dbg_lines[-120:])
 
-    failed_assertions = [a for a in assertions if not a["ok"]]
+    failed_assertions = [a for a in assertions if not a["ok"] and not a.get("skipped")]
+    skipped_assertions = [a for a in assertions if a.get("skipped")]
     if crashes:
         status_badge = "⚠️ `CRASH_DETECTED_IN_EVENT_LOG`"
         verdict = "FAIL"
     elif failed_assertions:
         status_badge = f"❌ `{len(failed_assertions)} ASSERTION(S) FAILED`"
         verdict = "FAIL"
+    elif skipped_assertions:
+        # Un risultato parziale va detto, non nascosto: le asserzioni che dipendono
+        # dall'input sintetico non sono state misurate.
+        status_badge = (f"⚠️ `PARTIAL: {len(assertions) - len(skipped_assertions)} passed, "
+                        f"{len(skipped_assertions)} skipped (no low-level input hooks here)`")
+        verdict = "PARTIAL"
     elif assertions:
         status_badge = f"✅ `PASS ({len(assertions)} assertions, 0 crashes)`"
         verdict = "PASS"

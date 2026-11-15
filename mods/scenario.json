@@ -78,7 +78,8 @@
       "classes": [
         "WhCharmsBarPortRail"
       ],
-      "visibility": "visible"
+      "visibility": "visible",
+      "requiresInputHook": true
     },
     {
       "type": "key_escape"
@@ -106,7 +107,8 @@
       "classes": [
         "WhCharmsBarPortRail"
       ],
-      "visibility": "visible"
+      "visibility": "visible",
+      "requiresInputHook": true
     },
     {
       "type": "key_escape"
