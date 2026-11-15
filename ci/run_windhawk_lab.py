@@ -672,22 +672,37 @@ def install_windhawk_standard() -> dict | None:
 
 
 def enable_engine_logging(wh: dict) -> None:
-    """LoggingVerbosity=2 serve a vedere cosa fa l'engine; di default e' 0 e non scrive nulla."""
+    """LoggingVerbosity=2 serve a vedere cosa fa l'engine.
+
+    Attenzione: il valore va scritto dove l'engine lo legge. Un'installazione
+    portatile lo prende da AppData\\Engine\\settings.ini, una standard dal registro
+    (HKLM\\SOFTWARE\\Windhawk\\Engine\\Settings). Scrivendolo solo nell'ini, come
+    facevo prima, l'engine standard restava muto.
+    """
     path = os.path.join(wh["engine_appdata"], "settings.ini")
-    try:
-        with open(path, "rb") as fh:
-            raw = fh.read()
-        utf16 = raw.startswith(b"\xff\xfe")
-        text = raw.decode("utf-16-le" if utf16 else "utf-8", "replace")
-        if "LoggingVerbosity=" in text:
-            text = re.sub(r"LoggingVerbosity=\d*", "LoggingVerbosity=2", text)
-        else:
-            text = text.replace("[Settings]", "[Settings]\r\nLoggingVerbosity=2", 1)
-        with open(path, "wb") as fh:
-            fh.write(text.encode("utf-16-le") if utf16 else text.encode("utf-8"))
-        log(f"Engine logging set to verbose in {path}")
-    except Exception as exc:  # noqa: BLE001
-        log(f"Could not enable engine logging: {exc}")
+    if os.path.isfile(path):
+        try:
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            utf16 = raw.startswith(b"\xff\xfe")
+            text = raw.decode("utf-16-le" if utf16 else "utf-8", "replace")
+            if "LoggingVerbosity=" in text:
+                text = re.sub(r"LoggingVerbosity=\d*", "LoggingVerbosity=2", text)
+            else:
+                text = text.replace("[Settings]", "[Settings]\r\nLoggingVerbosity=2", 1)
+            with open(path, "wb") as fh:
+                fh.write(text.encode("utf-16-le") if utf16 else text.encode("utf-8"))
+            log(f"LoggingVerbosity=2 written to {path}")
+        except Exception as exc:  # noqa: BLE001
+            log(f"Could not write the engine ini: {exc}")
+
+    rc, out = _reg("add", WH_REG_ROOT + r"\Engine\Settings", "/v", "LoggingVerbosity",
+                   "/t", "REG_DWORD", "/d", "2", "/f")
+    log(f"Registry LoggingVerbosity=2: rc={rc} {out.strip()[:120]}")
+    rc, out = _reg("query", WH_REG_ROOT + r"\Engine\Settings")
+    for line in (out or "").splitlines():
+        if "REG_" in line:
+            log("  " + line.strip()[:160])
 
 
 def restart_engine_service(timeout: float = 40.0) -> bool:
