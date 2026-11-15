@@ -3,7 +3,10 @@
   "restartExplorerOnLoad": false,
   "warmupSeconds": 20,
   "openTestWindows": false,
-  "settings": {},
+  "settings": {
+    "debugLog": true,
+    "panelColor": "0096BB"
+  },
   "actions": [
     {
       "type": "screenshot",
@@ -21,7 +24,16 @@
       "expect": "present",
       "classes": [
         "Win81_Update3_StartMenu_WndClass",
-        "Wh81U3StartMenuFlyout",
+        "Wh81U3StartMenuFlyout"
+      ],
+      "visibility": "any"
+    },
+    {
+      "type": "assert",
+      "name": "charms-bar-rail-created",
+      "expect": "present",
+      "classes": [
+        "Win8CharmsMod8102",
         "WhCharmsBarPortRail"
       ],
       "visibility": "any"

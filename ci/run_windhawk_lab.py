@@ -662,6 +662,7 @@ def compile_mod_dll(wh: dict, meta: dict, mod_path: str, dll_out_path: str) -> t
 # --------------------------------------------------------------------------------------
 WH_REG_ROOT = r"HKLM\SOFTWARE\Windhawk"
 WH_REG_MODS = WH_REG_ROOT + r"\Engine\Mods"
+WH_REG_SETTINGS = WH_REG_ROOT + r"\Settings"
 
 
 def _reg(*args) -> tuple[int, str]:
@@ -1272,6 +1273,18 @@ def restart_explorer_single(timeout: float = 40.0) -> list[int]:
     return pids
 
 
+def probe_thread_apartment() -> str:
+    """In che apartment vive il thread che parla con Explorer (il test gira in un altro)."""
+    try:
+        hr = ctypes.windll.ole32.CoGetApartmentType  # noqa: B018  (esiste solo su Win8+)
+    except AttributeError:
+        return "CoGetApartmentType non disponibile"
+    apt = ctypes.c_int(-1)
+    qual = ctypes.c_int(-1)
+    hr = ctypes.windll.ole32.CoGetApartmentType(ctypes.byref(apt), ctypes.byref(qual))
+    return f"hr=0x{hr & 0xffffffff:08x} apartment={apt.value} qualifier={qual.value}"
+
+
 def processes_with_command(command: str, image: str | None = None) -> list[dict]:
     """I processi la cui riga di comando contiene una stringa data (es. "-tool-mod").
 
@@ -1688,6 +1701,18 @@ def main() -> int:
     if os.path.isfile(writer):
         subprocess.run([writer, "LAB-ODS-WRITER"], capture_output=True)
         time.sleep(0.5)
+
+    # Due limiti noti del banco di prova, non della mod: un thread iniettato in Explorer non e'
+    # uno STA (D3D11CreateDevice vuole un apartment threaded e la barra muore li'), e
+    # CreateWindowInBand vuole UIAccess. Qui si prova a toglierli di mezzo PRIMA di misurare,
+    # altrimenti "la barra non si vede" resta un indovinello invece di un fatto.
+    log(f"Thread apartment: {probe_thread_apartment()}")
+    for key in ("EnableUIAccess", "UIAccess", "uiAccess"):
+        rc, out = _reg("query", WH_REG_SETTINGS, "/v", key)
+        if rc == 0:
+            log(f"Windhawk settings already has {key}: {out.strip().splitlines()[-1].strip()}")
+    rc, out = _reg("add", WH_REG_SETTINGS, "/v", "EnableUIAccess", "/t", "REG_DWORD", "/d", "1", "/f")
+    log(f"EnableUIAccess=1 -> rc={rc} {out.strip()[:160]}")
 
     log("Starting the Windhawk engine (it needs to run as a service)...")
     start_engine(wh)
