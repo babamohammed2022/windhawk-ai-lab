@@ -597,22 +597,21 @@ def write_engine_registry(wh: dict, meta: dict, dll_name: str, dll_out_path: str
     for name, value in settings.items():
         _reg("add", key + r"\Settings", "/v", name, "/t", "REG_SZ", "/d", value, "/f")
     log(f"Registry: {key} -> {values}")
-    # Copia anche la DLL nella cartella della mod, nel caso l'engine la cerchi li'.
-    mod_dir = os.path.join(wh["engine_appdata"], "Mods", "64")
+    # La DLL va dove l'engine la cerca. Il nome della sottocartella cambia fra le
+    # versioni ("64", "x86-64", "amd64"), quindi si copia in ognuna; se origine e
+    # destinazione coincidono si salta (copiare un file su se stesso da WinError 32).
+    import shutil
+
     for arch_dir in ("64", "x86-64", "amd64"):
         target_dir = os.path.join(wh["engine_appdata"], "Mods", arch_dir)
         os.makedirs(target_dir, exist_ok=True)
+        target = os.path.join(target_dir, dll_name)
+        if os.path.abspath(target) == os.path.abspath(dll_out_path):
+            continue
         try:
-            import shutil
-            shutil.copy2(dll_out_path, os.path.join(target_dir, dll_name))
+            shutil.copy2(dll_out_path, target)
         except Exception as exc:  # noqa: BLE001
             log(f"Copy to {arch_dir} failed: {exc}")
-    os.makedirs(mod_dir, exist_ok=True)
-    try:
-        import shutil
-        shutil.copy2(dll_out_path, os.path.join(mod_dir, dll_name))
-    except Exception as exc:  # noqa: BLE001
-        log(f"Could not copy the DLL next to the engine: {exc}")
 
 
 def remove_engine_registry(meta: dict) -> None:
@@ -635,7 +634,7 @@ def dump_engine_ini(wh: dict) -> None:
 
 
 def install_windhawk_standard() -> dict | None:
-    """Installazione standard (senza /PORTABLE): e' l'unica che registra il servizio,
+    r"""Installazione standard (senza /PORTABLE): e' l'unica che registra il servizio,
     le chiavi HKLM\SOFTWARE\Windhawk e la cartella dati come fa l'utente normale.
     La modalita' portatile invece lascia tutto a carico di chi la usa (noi), e l'engine
     avviato a mano come servizio non carica le mod."""
@@ -670,6 +669,42 @@ def install_windhawk_standard() -> dict | None:
         "compiler_dir": os.path.join(program_files, "Compiler", "bin"),
         "installed": True,
     }
+
+
+def enable_engine_logging(wh: dict) -> None:
+    """LoggingVerbosity=2 serve a vedere cosa fa l'engine; di default e' 0 e non scrive nulla."""
+    path = os.path.join(wh["engine_appdata"], "settings.ini")
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        utf16 = raw.startswith(b"\xff\xfe")
+        text = raw.decode("utf-16-le" if utf16 else "utf-8", "replace")
+        if "LoggingVerbosity=" in text:
+            text = re.sub(r"LoggingVerbosity=\d*", "LoggingVerbosity=2", text)
+        else:
+            text = text.replace("[Settings]", "[Settings]\r\nLoggingVerbosity=2", 1)
+        with open(path, "wb") as fh:
+            fh.write(text.encode("utf-16-le") if utf16 else text.encode("utf-8"))
+        log(f"Engine logging set to verbose in {path}")
+    except Exception as exc:  # noqa: BLE001
+        log(f"Could not enable engine logging: {exc}")
+
+
+def restart_engine_service(timeout: float = 40.0) -> bool:
+    """L'engine legge la lista delle mod all'avvio: senza riavvio la mod scritta nel
+    registro dopo l'installazione non viene mai vista."""
+    for args in (["sc", "stop", "Windhawk"], ["sc", "start", "Windhawk"]):
+        r = subprocess.run(args, capture_output=True, text=True, errors="replace")
+        log(f"{' '.join(args)} -> rc={r.returncode} {(r.stdout or '').strip()[:120]}")
+        time.sleep(8)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if "RUNNING" in service_state():
+            log("Engine service is RUNNING after the restart")
+            return True
+        time.sleep(3)
+    log(f"Service did not reach RUNNING: {service_state()[:300]}")
+    return False
 
 
 def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
@@ -1138,6 +1173,8 @@ def main() -> int:
         log("Falling back to the registry: writing the mod entry by hand")
         write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
     dump_engine_ini(wh)
+    enable_engine_logging(wh)
+    restart_engine_service()
 
     dbg_proc = subprocess.Popen([dbg_exe, dbg_log_path])
     time.sleep(0.5)
