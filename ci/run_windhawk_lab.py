@@ -768,6 +768,52 @@ def dump_mod_state(wh: dict, pid: int, meta: dict) -> dict:
     return state
 
 
+def windhawk_processes() -> list[dict]:
+    """Quali processi Windhawk girano, in che sessione e con quali argomenti.
+
+    L'iniezione non la fa il servizio: la fa il daemon `-tray-only` che il servizio
+    lancia nella sessione dell'utente con WTSQueryUserToken. Se quella chiamata
+    fallisce non c'e' nessun daemon e nessuna mod puo' essere caricata."""
+    ps = (
+        "Get-CimInstance Win32_Process -Filter \"Name='windhawk.exe'\" | "
+        "Select-Object ProcessId,SessionId,CommandLine | ConvertTo-Json -Compress"
+    )
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                       capture_output=True, text=True, errors="replace")
+    out = (r.stdout or "").strip()
+    if not out:
+        return []
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        return [{"raw": out[:400]}]
+    if isinstance(data, dict):
+        data = [data]
+    return data
+
+
+def ensure_tray_daemon(wh: dict) -> dict:
+    """Se in questa sessione non gira il daemon, avvialo: e' lui che inietta."""
+    procs = windhawk_processes()
+    log(f"windhawk.exe processes: {procs}")
+    has_daemon = any("-tray-only" in (p.get("CommandLine") or "") for p in procs)
+    if has_daemon:
+        log("The session daemon is already running")
+        return {"launched": False, "processes": procs}
+
+    exe = wh["windhawk_exe"]
+    log(f"No daemon in this session: launching {exe} -tray-only")
+    try:
+        subprocess.Popen([exe, "-tray-only"], cwd=os.path.dirname(exe))
+    except Exception as exc:  # noqa: BLE001
+        log(f"Could not launch the daemon: {exc}")
+        return {"launched": False, "processes": procs, "error": str(exc)}
+    time.sleep(12)
+    procs = windhawk_processes()
+    log(f"windhawk.exe processes now: {procs}")
+    return {"launched": True, "processes": procs}
+
+
 def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
     """Via ufficiale: windhawk-cli registra il servizio, copia la mod e la abilita.
 
@@ -841,7 +887,10 @@ def install_service(wh: dict) -> bool:
         subprocess.run(["sc", "start", "Windhawk"], capture_output=True)
         time.sleep(8)
         log(f"Service state after start: {service_state()[:200]}")
-        return "RUNNING" in service_state()
+        running = "RUNNING" in service_state()
+        if running:
+            ensure_tray_daemon(wh)
+        return running
     subprocess.run(["sc", "stop", "Windhawk"], capture_output=True)
     r = subprocess.run(
         ["sc", "create", "Windhawk", "binPath=", f'"{exe}" -service', "start=", "auto",
