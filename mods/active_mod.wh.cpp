@@ -296,7 +296,6 @@ use. For problems, please report an issue on GitHub.
 - tileLayout: ""
   $name: Import tile layout (one-time, empty = none)
   $description: This setting allows to paste a serialized tile layout here (a "WHSM2#..." string) to import it. The layout is applied once, the first time the value changes; after that, your own tile drags, resizes and pins take precedence again. The current layout is otherwise saved automatically in Windhawk's mod storage, so most users can leave this empty.
-*/
 
 # -------------------------------------------------------------- Charms bar
 
@@ -352,8 +351,6 @@ use. For problems, please report an issue on GitHub.
   - desktop: The desktop window
 - debugLog: false
   $name: Debug log
-
-*/
 */
 // ==/WindhawkModSettings==
 
@@ -415,7 +412,15 @@ use. For problems, please report an issue on GitHub.
 #include <uxtheme.h>
 #include <shellscalingapi.h>
 #include <powrprof.h>
+// ---------------------------------------------------------------------------------------
+// Due mod, un compilatore: <endpointvolume.h> (Charms bar) e <security.h> (Start menu)
+// dichiarano entrambi Network, per due cose diverse. Caricare <security.h> con le guardie di
+// ntsecapi.h gia' in posizione evita la ridefinizione; nessuna delle due parti usa
+// SECURITY_LOGON_TYPE.
+// ---------------------------------------------------------------------------------------
+#define _NTLSA_IFS_
 #include <security.h>
+#undef _NTLSA_IFS_
 #include <windhawk_utils.h>
 #include <wrl/client.h>
 
@@ -13079,9 +13084,54 @@ static void LoadSettings() {
     Wh_FreeStringSetting(c); Wh_FreeStringSetting(hc); Wh_FreeStringSetting(fc);
     Wh_FreeStringSetting(ft); Wh_FreeStringSetting(wt);
 }
-
-
-
+void Pane_SettingsChanged() { LoadSettings(); }
+BOOL Pane_Init() {
+    InitializeCriticalSection(&g_cs);
+    LoadSettings();
+    g_evt = CreateEventW(NULL, FALSE, FALSE, kEventName);
+    if (!g_evt) { DeleteCriticalSection(&g_cs); return FALSE; }
+    g_settingsEvt=CreateEventW(NULL,FALSE,FALSE,L"Win8UnifiedSettingsPane_Toggle");
+    if(!g_settingsEvt) {CloseHandle(g_evt); g_evt=NULL; DeleteCriticalSection(&g_cs); return FALSE;}
+    g_ready = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (!g_ready) {
+        CloseHandle(g_settingsEvt); g_settingsEvt=NULL;
+        CloseHandle(g_evt); g_evt = NULL;
+        DeleteCriticalSection(&g_cs);
+        return FALSE;
+    }
+    g_thread = CreateThread(NULL, 0, UiThread, NULL, 0, &g_tid);
+    if (!g_thread) {
+        CloseHandle(g_settingsEvt); g_settingsEvt=NULL;
+        CloseHandle(g_ready); g_ready = NULL;
+        CloseHandle(g_evt); g_evt = NULL;
+        DeleteCriticalSection(&g_cs);
+        return FALSE;
+    }
+    HANDLE initHandles[2] = {g_ready, g_thread};
+    DWORD readyResult = WaitForMultipleObjects(2, initHandles, FALSE, INFINITE);
+    CloseHandle(g_ready); g_ready = NULL;
+    if (readyResult != WAIT_OBJECT_0) {
+        CloseHandle(g_settingsEvt); g_settingsEvt=NULL;
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread); g_thread = NULL;
+        CloseHandle(g_evt); g_evt = NULL;
+        DeleteCriticalSection(&g_cs);
+        return FALSE;
+    }
+    Wh_Log(L"[search-pane] ready");
+    return TRUE;
+}
+void Pane_Uninit() {
+    if (g_thread) {
+        PostThreadMessageW(g_tid, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_thread, INFINITE);
+        CloseHandle(g_thread);
+        g_thread = NULL;
+    }
+    if (g_evt) { CloseHandle(g_evt); g_evt = NULL; }
+    if (g_settingsEvt) { CloseHandle(g_settingsEvt); g_settingsEvt=NULL; }
+    DeleteCriticalSection(&g_cs);
+}
 
 }
 namespace Bar {
@@ -13964,19 +14014,30 @@ static void LoadSettings() {
     g_hideDelay = hd;
 }
 
+void Bar_SettingsChanged() {
+    LoadSettings();
+    g_gaveUp = false;
+}
 
+BOOL Bar_Init() {
+    LoadSettings();
+    g_thread = CreateThread(NULL, 0, UiThread, NULL, 0, &g_tid);
+    return g_thread != NULL;
+}
 
-
-
-
+void Bar_Uninit() {
+    if (g_thread) {
+        PostThreadMessageW(g_tid, WM_QUIT, 0, 0);
+        WaitForSingleObject(g_thread, 3000);
+        CloseHandle(g_thread);
+        g_thread = NULL;
+    }
+}
 } //namespace Bar
 
 namespace Pane {
 static void RequestSettingsViaBar() { if(!Bar::InvokeCharm(0)) Bar::SendWinKey('I'); }
 }
-
-
-
 //i think this mod is a little human slopied
 //i have to change it in final dll
 
@@ -13985,19 +14046,19 @@ static void RequestSettingsViaBar() { if(!Bar::InvokeCharm(0)) Bar::SendWinKey('
 // sua funzione e un fallimento di una non lascia l'altra a meta'.
 // =====================================================================================
 BOOL Wh_ModInit() {
-    if (!Bar::Wh_ModInit()) {
+    if (!Bar::Bar_Init()) {
         Wh_Log(L"[shell] the Charms bar failed to start");
         return FALSE;
     }
-    if (!Pane::Wh_ModInit()) {
+    if (!Pane::Pane_Init()) {
         Wh_Log(L"[shell] the search pane failed to start; stopping the Charms bar");
-        Bar::Wh_ModUninit();
+        Bar::Bar_Uninit();
         return FALSE;
     }
     if (!StartMenu_Init()) {
         Wh_Log(L"[shell] the Start menu failed to start; stopping the rest");
-        Pane::Wh_ModUninit();
-        Bar::Wh_ModUninit();
+        Pane::Pane_Uninit();
+        Bar::Bar_Uninit();
         return FALSE;
     }
     Wh_Log(L"[shell] Start menu, Charms bar and search pane are running");
@@ -14005,13 +14066,13 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModSettingsChanged() {
-    Bar::Wh_ModSettingsChanged();
-    Pane::Wh_ModSettingsChanged();
+    Bar::Bar_SettingsChanged();
+    Pane::Pane_SettingsChanged();
     StartMenu_SettingsChanged();
 }
 
 void Wh_ModUninit() {
     StartMenu_Uninit();
-    Pane::Wh_ModUninit();
-    Bar::Wh_ModUninit();
+    Pane::Pane_Uninit();
+    Bar::Bar_Uninit();
 }
