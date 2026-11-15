@@ -735,6 +735,35 @@ def dump_mod_state(wh: dict, pid: int, meta: dict) -> dict:
             log("Modules seen: " + ", ".join(sorted(mods)[:40]))
     for name in sorted(state["files"]):
         log(f"  <EA>{name.replace('<EA>', '')}")
+
+    # ModsWritable e' il canale con cui l'engine comunica l'esito alle mod: qui dentro
+    # c'e' il motivo per cui la DLL non e' finita nel processo.
+    writable = os.path.join(wh["engine_appdata"], "ModsWritable")
+    for root, _dirs, files in os.walk(writable):
+        for name in files:
+            path = os.path.join(root, name)
+            if os.path.isfile(path) and os.path.basename(root) != "mod-status":
+                try:
+                    with open(path, "rb") as fh:
+                        raw = fh.read(4000)
+                    text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe") else "utf-8", "replace")
+                except Exception as exc:  # noqa: BLE001
+                    text = f"(unreadable: {exc})"
+                log(f"--- ModsWritable/{name} ---")
+                log(text[:1000])
+                state.setdefault("writable", {})[name] = text[:2000]
+        if root.endswith("mod-status"):
+            for name in files:
+                path = os.path.join(root, name)
+                try:
+                    with open(path, "rb") as fh:
+                        raw = fh.read(2000)
+                    text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe") else "utf-8", "replace")
+                except Exception as exc:  # noqa: BLE001
+                    text = f"(unreadable: {exc})"
+                log(f"--- mod-status/{name} ---")
+                log(text[:800])
+                state.setdefault("mod_status", {})[name] = text[:2000]
     log(f"Registry now: {state['registry']}")
     return state
 
