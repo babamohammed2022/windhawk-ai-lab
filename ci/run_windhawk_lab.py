@@ -619,6 +619,42 @@ def dump_engine_ini(wh: dict) -> None:
                 log(f"Could not dump {name}: {exc}")
 
 
+def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
+    """Via ufficiale: windhawk-cli registra il servizio, copia la mod e la abilita.
+
+    E' lo stesso comando che usa la CI di windhawk-mods, quindi e' la strada che
+    funziona davvero; la scrittura manuale del registro resta solo come ripiego.
+    """
+    candidates = sorted(
+        set(
+            glob.glob(os.path.join(WINDHAWK_DIR, "**", "windhawk-cli.exe"), recursive=True)
+            + glob.glob(os.path.join(WINDHAWK_DIR, "**", "windhawk-cli*.exe"), recursive=True)
+        )
+    )
+    if not candidates:
+        log("windhawk-cli.exe not found in the portable install")
+        return False
+    cli = candidates[0]
+    log(f"Using {cli}")
+    for args in (
+        ["--json", "mod", "install", "--arch", "all", "--file", mod_path],
+        ["--json", "mod", "install", "--file", mod_path],
+        ["-y", "mod", "install", "--file", mod_path],
+    ):
+        r = subprocess.run([cli, *args], capture_output=True, text=True,
+                           errors="replace", cwd=WINDHAWK_DIR)
+        out = ((r.stdout or "") + (r.stderr or "")).strip()
+        log(f"windhawk-cli {' '.join(args)} -> rc={r.returncode}")
+        if out:
+            log(out[-1500:])
+        if r.returncode == 0:
+            with open(os.path.join(RESULTS_DIR, "windhawk-cli.log"), "w",
+                      encoding="utf-8") as f:
+                f.write(out)
+            return True
+    return False
+
+
 def service_state(name: str = "Windhawk") -> str:
     r = subprocess.run(["sc", "query", name], capture_output=True, text=True, errors="replace")
     return (r.stdout or r.stderr or "").strip()
