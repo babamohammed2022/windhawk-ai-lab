@@ -1556,6 +1556,37 @@ def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
     return results
 
 
+def explorer_processes() -> list[dict]:
+    """Tutti i processi di nome explorer.exe, senza guardare la riga di comando."""
+    ps = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'explorer.exe' } | "
+          "Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                       capture_output=True, text=True, errors="replace")
+    out = (r.stdout or "").strip()
+    if not out:
+        return []
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        return []
+    return data if isinstance(data, list) else [data]
+
+
+# L'ordine di inizializzazione puo' contare: la mod Start aspetta in modo asincrono il
+# processo che possiede Shell_TrayWnd, mentre la barra apre un mutex di single-instance e
+# crea le sue finestre subito. Se Explorer ricicla la shell, la barra puo' restare a meta'.
+explorer_state: list[dict] = []
+
+
+def note_explorers(stage: str) -> list[dict]:
+    procs = explorer_processes()
+    for proc in procs:
+        log(f"explorer [{stage}] pid={proc.get('ProcessId')} "
+            f"cmd={str(proc.get('CommandLine', ''))[:160]}")
+    explorer_state.append({"stage": stage, "explorer": procs})
+    return procs
+
+
 def main() -> int:
     os.makedirs(RESULTS_DIR, exist_ok=True)
     for old in glob.glob(os.path.join(RESULTS_DIR, "*")):
@@ -1731,34 +1762,6 @@ def main() -> int:
     for line in (out or "").splitlines():
         if "REG_" in line:
             log("  " + line.strip()[:200])
-
-
-def explorer_processes() -> list[dict]:
-    """Tutti i processi di nome explorer.exe, senza guardare la riga di comando."""
-    ps = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'explorer.exe' } | "
-          "Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress")
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                       capture_output=True, text=True, errors="replace")
-    out = (r.stdout or "").strip()
-    if not out:
-        return []
-    try:
-        data = json.loads(out)
-    except json.JSONDecodeError:
-        return []
-    return data if isinstance(data, list) else [data]
-
-
-# L'ordine di inizializzazione puo' contare: la mod Start aspetta in modo asincrono il
-# processo che possiede Shell_TrayWnd, mentre la barra apre un mutex di single-instance e
-# crea le sue finestre subito. Se Explorer ricicla la shell, la barra puo' restare a meta'.
-explorer_state = []
-def note_explorers(stage: str) -> list[dict]:
-    procs = explorer_processes()
-    for proc in procs:
-        log(f"explorer [{stage}] pid={proc.get('ProcessId')} cmd={str(proc.get('CommandLine', ''))[:160]}")
-    explorer_state.append({"stage": stage, "explorer": procs})
-    return procs
 
 
     target_pids = wait_for_target_process(meta)
