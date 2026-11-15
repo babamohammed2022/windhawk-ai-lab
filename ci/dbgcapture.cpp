@@ -45,9 +45,22 @@ int wmain(int argc, wchar_t* argv[]) {
     }
 
     fprintf(out, "[DBGCAPTURE] Listening for OutputDebugString / Wh_Log...\n");
+    {
+        DWORD sid = 0;
+        ProcessIdToSessionId(GetCurrentProcessId(), &sid);
+        fprintf(out, "[DBGCAPTURE] self-pid=%lu session=%lu\n",
+                GetCurrentProcessId(), sid);
+    }
     fflush(out);
 
     SetEvent(hBufReady);
+
+    // Auto-test: se il listener non vede nemmeno il proprio messaggio, la cattura e'
+    // rotta (o un altro DebugView tiene il buffer) e "nessun log" non significa nulla.
+    OutputDebugStringW(L"LAB-ODS-SELF-TEST");
+    Sleep(500);
+    fprintf(out, "[DBGCAPTURE] self-test done\n");
+    fflush(out);
 
     HANDLE waits[2] = {hDataReady, hStopEvent};
     while (true) {
