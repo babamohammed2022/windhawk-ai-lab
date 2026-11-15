@@ -4,7 +4,7 @@
   "warmupSeconds": 15,
   "openTestWindows": false,
   "settings": {
-    "activationMode": "edgeOnly",
+    "activationMode": "edgeAndWinC",
     "edgeStagedGesture": "0",
     "edgeHintDelayMs": "200",
     "charmsEnabled": "1",

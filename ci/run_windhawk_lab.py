@@ -422,6 +422,14 @@ class _INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _U)]
 
 
+def cursor_pos() -> tuple[int, int] | None:
+    """Dove sta il cursore secondo Windows: serve a provare che SendInput ha funzionato."""
+    pt = wintypes.POINT()
+    if ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)):
+        return (pt.x, pt.y)
+    return None
+
+
 def mouse_move(x: int, y: int) -> None:
     """Move the pointer with SendInput, NOT SetCursorPos.
 
@@ -1358,7 +1366,12 @@ def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_t
         elif kind == "edge_hold":
             # Sosta sul bordo destro per ms millisecondi (dentro la striscia).
             offset = int(step.get("offset", 1))
-            mouse_move(screen_w - offset, screen_h // 2)
+            target = (screen_w - offset, screen_h // 2)
+            mouse_move(*target)
+            time.sleep(0.15)
+            # Il cursore si e' spostato davvero? Se no, l'input sintetico non arriva e
+            # nessuna asserzione sull'hover puo' avere senso.
+            log(f"Cursor after the move to {target}: {cursor_pos()} (screen {screen_w}x{screen_h})")
             time.sleep(step.get("ms", 900) / 1000.0)
         elif kind == "move_to_right_edge":
             offset = int(step.get("offset", 1))
