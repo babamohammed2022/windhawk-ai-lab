@@ -1702,17 +1702,10 @@ def main() -> int:
         subprocess.run([writer, "LAB-ODS-WRITER"], capture_output=True)
         time.sleep(0.5)
 
-    # Due limiti noti del banco di prova, non della mod: un thread iniettato in Explorer non e'
-    # uno STA (D3D11CreateDevice vuole un apartment threaded e la barra muore li'), e
-    # CreateWindowInBand vuole UIAccess. Qui si prova a toglierli di mezzo PRIMA di misurare,
-    # altrimenti "la barra non si vede" resta un indovinello invece di un fatto.
+    # Che apartment ha il thread che esegue il test: informazione, non una leva. Il thread
+    # web puo' sempre creare finestre, e' D3D11CreateDevice a volere uno STA, e quello che
+    # conta e' l'apartment del thread della mod, che lei si crea da sola.
     log(f"Thread apartment: {probe_thread_apartment()}")
-    for key in ("EnableUIAccess", "UIAccess", "uiAccess"):
-        rc, out = _reg("query", WH_REG_SETTINGS, "/v", key)
-        if rc == 0:
-            log(f"Windhawk settings already has {key}: {out.strip().splitlines()[-1].strip()}")
-    rc, out = _reg("add", WH_REG_SETTINGS, "/v", "EnableUIAccess", "/t", "REG_DWORD", "/d", "1", "/f")
-    log(f"EnableUIAccess=1 -> rc={rc} {out.strip()[:160]}")
 
     log("Starting the Windhawk engine (it needs to run as a service)...")
     start_engine(wh)
@@ -1732,6 +1725,41 @@ def main() -> int:
     if not every_explorer:
         log("explorer.exe: nessun processo con quella riga di comando (query senza immagine)")
 
+    # Ogni explorer.exe, anche quelli che non hanno "explorer" nella riga di comando.
+    rc, out = _reg("query", r"HKLM\SOFTWARE\Windhawk", "/s")
+    log(f"Chiavi Windhawk sotto HKLM: rc={rc}")
+    for line in (out or "").splitlines():
+        if "REG_" in line:
+            log("  " + line.strip()[:200])
+
+
+def explorer_processes() -> list[dict]:
+    """Tutti i processi di nome explorer.exe, senza guardare la riga di comando."""
+    ps = ("Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'explorer.exe' } | "
+          "Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                       capture_output=True, text=True, errors="replace")
+    out = (r.stdout or "").strip()
+    if not out:
+        return []
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        return []
+    return data if isinstance(data, list) else [data]
+
+
+# L'ordine di inizializzazione puo' contare: la mod Start aspetta in modo asincrono il
+# processo che possiede Shell_TrayWnd, mentre la barra apre un mutex di single-instance e
+# crea le sue finestre subito. Se Explorer ricicla la shell, la barra puo' restare a meta'.
+explorer_state = []
+def note_explorers(stage: str) -> list[dict]:
+    procs = explorer_processes()
+    for proc in procs:
+        log(f"explorer [{stage}] pid={proc.get('ProcessId')} cmd={str(proc.get('CommandLine', ''))[:160]}")
+    explorer_state.append({"stage": stage, "explorer": procs})
+    return procs
+
 
     target_pids = wait_for_target_process(meta)
     log(f"Target processes running: {target_pids}")
@@ -1750,9 +1778,11 @@ def main() -> int:
     log(f"Tool mod host processes: {tool_pids} "
         f"({[str(p.get('CommandLine', ''))[:120] for p in tool_procs]})")
 
+    note_explorers("before-warmup")
     warmup = float(scenario.get("warmupSeconds", 8))
     log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
     time.sleep(warmup)
+    note_explorers("after-warmup")
 
     # Lo stato per-mod lo scrive l'engine (non portatile) in questa chiave: ogni valore
     # e' "<tempo>|<tempo processo>|<immagine>|<stato>", dove stato e' Pending/Loading/
@@ -1902,6 +1932,14 @@ def main() -> int:
         "## Assertions",
         "```json",
         json.dumps(assertions, indent=2),
+        "```",
+        "",
+        "## explorer.exe Processes Across the Run",
+        "```json",
+        json.dumps([{"stage": e["stage"],
+                     "pids": [p.get("ProcessId") for p in e["explorer"]],
+                     "cmd": [str(p.get("CommandLine", ""))[:120] for p in e["explorer"]]}
+                    for e in explorer_state], indent=2),
         "```",
         "",
         "## Every Window Whose Class Starts with the Mod's Prefixes",
