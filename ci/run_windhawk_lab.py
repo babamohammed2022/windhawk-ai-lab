@@ -777,6 +777,47 @@ def restart_engine_service(timeout: float = 40.0) -> bool:
     return False
 
 
+def read_engine_log_lines(wh: dict, minutes: int = 10) -> list[str]:
+    """Le righe di log dell'engine e delle mod, lette da dove finiscono davvero.
+
+    Wh_Log e i messaggi dell'engine vanno su OutputDebugString con il prefisso "Wh_",
+    che finisce nel DebugView per-utente: un file \\%TEMP\\Windhawk.wh.debug.txt nello
+    stesso profilo in cui gira explorer.exe. E' l'unico modo per sapere, per esempio, se
+    SetWindowsHookExW(WH_MOUSE_LL) e' fallito: la mod lo scrive, ma su un altro canale.
+    """
+    candidates = [
+        os.path.join(os.environ.get("TEMP", ""), "Windhawk.wh.debug.txt"),
+        os.path.join(os.environ.get("USERPROFILE", ""), "AppData", "Local", "Temp",
+                     "Windhawk.wh.debug.txt"),
+        r"C:\Windows\Temp\Windhawk.wh.debug.txt",
+    ]
+    lines: list[str] = []
+    for path in candidates:
+        if not path or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as fh:
+                content = fh.readlines()
+        except Exception as exc:  # noqa: BLE001
+            log(f"Could not read {path}: {exc}")
+            continue
+        log(f"--- {path}: {len(content)} lines ---")
+        lines = [line.rstrip() for line in content if line.strip()]
+        break
+    else:
+        log("No Windhawk.wh.debug.txt found: mod and engine logging is off")
+        return []
+
+    interesting = [
+        line for line in lines
+        if any(key in line for key in ("Hook", "hook", "install", "fail", "Fail", "Err",
+                                       "error", "Init", "start", "Start", "edge", "Edge"))
+    ]
+    for line in interesting[-40:]:
+        log("  " + line[:220])
+    return lines
+
+
 def dump_mod_state(wh: dict, pid: int, meta: dict) -> dict:
     """Le tre domande che contano: la mod e' nel registro, i file sono al loro posto,
     e soprattutto la DLL e' dentro explorer.exe? Se la DLL non e' caricata il problema
@@ -1428,6 +1469,9 @@ def main() -> int:
 
     # Il controllo che decide tutto: la DLL e' dentro explorer.exe o no?
     mod_state = dump_mod_state(wh, target_pids[0] if target_pids else 0, meta)
+    mod_log = read_engine_log_lines(wh)
+    with open(os.path.join(RESULTS_DIR, "mod-log.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(mod_log) + "\n" if mod_log else "(no mod log)\n")
     with open(os.path.join(RESULTS_DIR, "mod-state.json"), "w", encoding="utf-8") as f:
         json.dump(mod_state, f, indent=2)
 
