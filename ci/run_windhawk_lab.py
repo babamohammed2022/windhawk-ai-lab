@@ -1189,6 +1189,36 @@ def classify_engine_log(text: str) -> dict:
         "characters": len(text or ""),
     }
 
+def restart_explorer_single(timeout: float = 40.0) -> list[int]:
+    """Lascia in vita UN solo explorer.exe.
+
+    Chiudendo Explorer senza aspettare, Windows ne rilancia uno per conto suo mentre il
+    nostro sta partendo: si finiscono con due shell, la mod viene caricata in una e il
+    desktop/taskbar appartiene all'altra. E' esattamente il caso in cui la barra non si
+    apre pur essendo la mod caricata.
+    """
+    subprocess.run(["taskkill", "/F", "/IM", "explorer.exe"], capture_output=True)
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if not explorer_pids():
+            break
+        time.sleep(1.0)
+    log(f"explorer.exe after the kill: {explorer_pids()}")
+
+    subprocess.Popen(["explorer.exe"])
+    time.sleep(6.0)
+    pids = explorer_pids()
+    # Se Windows ne ha rilanciato uno per conto suo insieme al nostro, si tiene il primo
+    # e si chiudono gli altri, poi si aspetta che ne resti uno.
+    while len(pids) > 1 and time.time() < deadline:
+        for extra in pids[1:]:
+            subprocess.run(["taskkill", "/F", "/PID", str(extra)], capture_output=True)
+        time.sleep(3.0)
+        pids = explorer_pids()
+    log(f"explorer.exe running now: {pids}")
+    return pids
+
+
 def wait_for_target_process(meta: dict, timeout: float = 40.0) -> list[int]:
     """Aspetta che i processi target (explorer.exe) esistano, e ne restituisce i PID."""
     targets = [t for t in (meta.get("include") or []) if not t.startswith("*")]
@@ -1556,9 +1586,7 @@ def main() -> int:
     # dell'engine, quindi lo si riavvia per dare all'iniezione un processo nuovo su cui
     # lavorare (e' lo stesso trucco del workflow ufficiale, che riavvia Explorer).
     log("Restarting explorer.exe so the engine injects into a fresh process...")
-    subprocess.run(["taskkill", "/F", "/IM", "explorer.exe"], capture_output=True)
-    time.sleep(3.0)
-    subprocess.Popen(["explorer.exe"])
+    restart_explorer_single()
     time.sleep(8.0)
 
 
