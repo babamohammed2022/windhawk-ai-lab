@@ -589,6 +589,13 @@ def compile_dbgcapture(clang_exe: str, compiler_dir: str) -> str:
         cwd=compiler_dir,
         check=True,
     )
+    # Writer separato: serve a provare la cattura da un processo console, che e' la
+    # stessa strada che usano l'engine e explorer.exe.
+    writer_src = os.path.join(REPO_ROOT, "ci", "odswriter.cpp")
+    if os.path.isfile(writer_src):
+        subprocess.run([clang_exe, "-O2", "-municode", writer_src, "-o",
+                        os.path.join(REPO_ROOT, "ci", "odswriter.exe")],
+                       cwd=compiler_dir, check=False)
     return out_exe
 
 
@@ -1654,6 +1661,10 @@ def main() -> int:
     # Se questo marcatore non compare nel file, la cattura non funziona e "nessun log"
     # non vuol dire "la mod non scrive".
     ods_mark("LAB-ODS-SELF-TEST")
+    writer = os.path.join(REPO_ROOT, "ci", "odswriter.exe")
+    if os.path.isfile(writer):
+        subprocess.run([writer, "LAB-ODS-WRITER"], capture_output=True)
+        time.sleep(0.5)
 
     log("Starting the Windhawk engine (it needs to run as a service)...")
     start_engine(wh)
@@ -1711,7 +1722,9 @@ def main() -> int:
     ods_mark("LAB-ODS-AFTER-START")
     time.sleep(0.3)
     engine_logs = read_debug_log_tail(dbg_log_path) or collect_engine_logs(wh)
-    log(f"OutputDebugString capture works: {'LAB-ODS-SELF-TEST' in engine_logs}")
+    log(f"OutputDebugString capture works: "
+        f"in-process={'LAB-ODS-SELF-TEST' in engine_logs} "
+        f"console-writer={'LAB-ODS-WRITER' in engine_logs} ({len(engine_logs)} chars)")
     engine_facts = classify_engine_log(engine_logs)
     with open(os.path.join(RESULTS_DIR, "engine-logs.txt"), "w", encoding="utf-8") as f:
         f.write(engine_logs or "(no engine log captured)\n")
