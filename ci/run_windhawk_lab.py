@@ -357,8 +357,9 @@ def ensure_windhawk_installed() -> dict:
     engine_ver = os.path.basename(engine_dir)
 
     # engine.ini e' scritto in UTF-16LE da Windhawk: decodificalo in base al BOM, altrimenti
-    # configparser esplode con UnicodeDecodeError sul primo byte 0xFF.
-    cfg = configparser.ConfigParser()
+    # configparser esplode con UnicodeDecodeError sul primo byte 0xFF. La struttura del file
+    # cambia fra le versioni (a volte una sezione .NET senza intestazione, a volte sezioni
+    # ripetute), quindi il valore si legge con una regex e configparser e' solo un ripiego.
     with open(engine_ini, "rb") as fh:
         raw_ini = fh.read()
     if raw_ini.startswith(b"\xff\xfe"):
@@ -367,10 +368,9 @@ def ensure_windhawk_installed() -> dict:
         ini_text = raw_ini.decode("utf-8-sig", errors="replace")
     else:
         ini_text = raw_ini.decode("utf-8", errors="replace")
-    if not ini_text.lstrip().startswith("["):
-        ini_text = "[Storage]\n" + ini_text
-    cfg.read_string(ini_text)
-    rel_appdata = cfg.get("Storage", "AppDataPath", fallback=r"..\..\Data\Engine")
+
+    m_appdata = re.search(r"^\s*AppDataPath\s*=\s*(.+?)\s*$", ini_text, re.M)
+    rel_appdata = m_appdata.group(1) if m_appdata else r"..\..\Data\Engine"
     engine_appdata = os.path.normpath(os.path.join(engine_dir, rel_appdata))
 
     clang_exe = clangs[0]
