@@ -14,11 +14,21 @@
   "actions": [
     {
       "type": "assert",
+      "name": "mod-created-its-windows",
+      "expect": "present",
+      "classes": [
+        "WhCharmsBarPortRail"
+      ],
+      "visibility": "any"
+    },
+    {
+      "type": "assert",
       "name": "clean-desktop-no-bar",
       "expect": "absent",
       "classes": [
         "WhCharmsBarPortRail"
-      ]
+      ],
+      "visibility": "visible"
     },
     {
       "type": "edge_gesture_up",
@@ -41,7 +51,8 @@
       "expect": "absent",
       "classes": [
         "WhCharmsBarPortRail"
-      ]
+      ],
+      "visibility": "visible"
     },
     {
       "type": "move",
@@ -67,7 +78,8 @@
       "expect": "present",
       "classes": [
         "WhCharmsBarPortRail"
-      ]
+      ],
+      "visibility": "visible"
     },
     {
       "type": "key_escape"
@@ -86,7 +98,8 @@
       "expect": "absent",
       "classes": [
         "WhCharmsBarPortRail"
-      ]
+      ],
+      "visibility": "visible"
     }
   ],
   "ignoreCrashProviders": [

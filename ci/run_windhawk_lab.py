@@ -322,6 +322,41 @@ def enum_mod_windows() -> list[dict]:
     return found
 
 
+def enum_mod_windows_all() -> list[dict]:
+    """Tutte le finestre della mod, visibili o no.
+
+    Conta perche' la mod crea la barra una volta sola e poi la mostra e la nasconde: se
+    si guardano solo le finestre visibili, "la barra e' chiusa" e "la barra non esiste"
+    sembrano la stessa cosa, e un'asserzione negativa non puo' distinguerle.
+    """
+    user32 = ctypes.windll.user32
+    found = []
+
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        cls_buf = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls_buf, 256)
+        cls_name = cls_buf.value
+        if cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar"):
+            pid = wintypes.DWORD(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            r = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
+            found.append({
+                "hwnd": hex(hwnd),
+                "class": cls_name,
+                "pid": int(pid.value),
+                "visible": bool(user32.IsWindowVisible(hwnd)),
+                "rect": [r.left, r.top, r.right, r.bottom],
+                "size": [r.right - r.left, r.bottom - r.top],
+            })
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(cb), 0)
+    return found
+
+
 def enum_tray_windows() -> list[dict]:
     """Inspect all top-level Shell_TrayWnd and SecondaryTrayWnd windows (owner PID, visibility, rect)."""
     user32 = ctypes.windll.user32
@@ -1163,12 +1198,14 @@ def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_t
 # Validazione: lo scenario dichiara cosa deve succedere, il laboratorio lo verifica
 # --------------------------------------------------------------------------------------
 def snapshot_state() -> dict:
-    """Fotografia oggettiva dello stato: finestre della mod, tray, processi."""
-    wins = enum_mod_windows()
+    """Fotografia oggettiva dello stato: finestre della mod (visibili e nascoste), tray, processi."""
+    wins = enum_mod_windows_all()
+    visible = [w["class"] for w in wins if w["visible"]]
     every = enum_all_windows()
     return {
         "mod_windows": wins,
-        "mod_window_classes": sorted({w["class"] for w in wins}),
+        "mod_window_classes": sorted(set(visible)),
+        "mod_windows_all_classes": sorted({w["class"] for w in wins}),
         "all_windows": every,
         "tray_windows": [w for w in every if w["class"] in ("Shell_TrayWnd", "Shell_SecondaryTrayWnd")],
         "explorer_pids": explorer_pids(),
@@ -1186,7 +1223,13 @@ def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
             classes = step.get("classes")
             family = step.get("family")
             state = snapshot_state()
-            present = state["mod_window_classes"]
+            # "visibility": "visible" (default) guarda solo le finestre mostrate, "any"
+            # guarda anche quelle esistenti ma nascoste. Serve per distinguere "la barra
+            # non c'e'" da "la barra c'e' ed e' nascosta", che e' il comportamento
+            # normale quando e' chiusa.
+            scope = step.get("visibility", "visible")
+            present = (state["mod_window_classes"] if scope == "visible"
+                       else state["mod_windows_all_classes"])
             if family:
                 present = sorted({w["class"] for w in windows_of_family(family, state["all_windows"])})
             if classes:
@@ -1203,12 +1246,13 @@ def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
                 "expect": expect,
                 "classes": classes,
                 "family": family,
+                "visibility": scope,
                 "found": present,
                 "ok": ok,
             }
             results.append(entry)
-            log(f"ASSERT {entry['name']}: {expect} {classes or 'any mod window'} -> "
-                f"{'PASS' if ok else 'FAIL'} (found {present})")
+            log(f"ASSERT {entry['name']}: {expect} {classes or 'any mod window'} "
+                f"({scope}) -> {'PASS' if ok else 'FAIL'} (found {present})")
             if not ok and step.get("screenshotOnFailure", True):
                 name = step.get("screenshot", f"{index:02d}-failed-{entry['name']}.png")
                 if take_screenshot(os.path.join(RESULTS_DIR, name)):
