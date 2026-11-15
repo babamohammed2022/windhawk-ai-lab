@@ -1305,6 +1305,17 @@ def main() -> int:
     log(f"Waiting {warmup}s for mod injection and taskbar initialization...")
     time.sleep(warmup)
 
+    # Lo stato per-mod lo scrive l'engine (non portatile) in questa chiave: ogni valore
+    # e' "<tempo>|<tempo processo>|<immagine>|<stato>", dove stato e' Pending/Loading/
+    # Loaded/Unloaded. E' la risposta diretta alla domanda "l'engine ha provato?".
+    sessions_rc, sessions_out = _reg("query", r"HKLM\\SOFTWARE\\WindhawkSessions", "/s")
+    log(f"WindhawkSessions: rc={sessions_rc}")
+    with open(os.path.join(RESULTS_DIR, "windhawk-sessions.txt"), "w", encoding="utf-8") as f:
+        f.write(sessions_out or "(missing)\n")
+    for line in (sessions_out or "").splitlines():
+        if line.strip() and ("REG_SZ" in line or "HKEY" in line):
+            log("  " + line.strip()[:220])
+
     # Il controllo che decide tutto: la DLL e' dentro explorer.exe o no?
     mod_state = dump_mod_state(wh, target_pids[0] if target_pids else 0, meta)
     with open(os.path.join(RESULTS_DIR, "mod-state.json"), "w", encoding="utf-8") as f:
