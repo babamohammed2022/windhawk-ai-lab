@@ -699,7 +699,7 @@ def install_windhawk_standard() -> dict | None:
     log(f"Running the standard installer (no /PORTABLE): {' '.join(args[1:])} ...")
     r = subprocess.run(args, capture_output=True, text=True, errors="replace")
     log(f"installer rc={r.returncode}")
-    time.sleep(20)
+    time.sleep(8)
     # La cartella dati dell'installazione standard e' %ProgramData%\Windhawk
     roots = [
         os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "Windhawk"),
@@ -766,7 +766,7 @@ def restart_engine_service(timeout: float = 40.0) -> bool:
     for args in (["sc", "stop", "Windhawk"], ["sc", "start", "Windhawk"]):
         r = subprocess.run(args, capture_output=True, text=True, errors="replace")
         log(f"{' '.join(args)} -> rc={r.returncode} {(r.stdout or '').strip()[:120]}")
-        time.sleep(8)
+        time.sleep(5)
     deadline = time.time() + timeout
     while time.time() < deadline:
         if "RUNNING" in service_state():
@@ -1374,17 +1374,18 @@ def main() -> int:
     if not cli_ok:
         log("Falling back to the registry: writing the mod entry by hand")
         write_engine_registry(wh, meta, dll_name, dll_out_path=dll_path)
-    for ini in glob.glob("C:/**/engine.ini", recursive=True):
-        try:
-            with open(ini, "rb") as fh:
-                raw = fh.read()
-            text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe") else "utf-8", "replace")
-            log(f"--- {ini} ---")
-            log(text.replace("\r\n", " ")[:400])
-        except Exception as exc:  # noqa: BLE001
-            log(f"Could not read {ini}: {exc}")
-
     dump_engine_ini(wh)
+    for ini in (os.path.join(r"C:\Program Files\Windhawk\Engine", "*", "engine.ini"),
+                os.path.join(WINDHAWK_DIR, "Engine", "*", "engine.ini")):
+        for path in glob.glob(ini):
+            try:
+                with open(path, "rb") as fh:
+                    raw = fh.read()
+                text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe") else "utf-8", "replace")
+                log(f"--- {path} ---")
+                log(text.replace("\r\n", " ")[:300])
+            except Exception as exc:  # noqa: BLE001
+                log(f"Could not read {path}: {exc}")
     enable_engine_logging(wh)
     restart_engine_service()
 
