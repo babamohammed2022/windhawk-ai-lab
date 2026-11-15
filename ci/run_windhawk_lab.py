@@ -999,6 +999,26 @@ def main() -> int:
     with open(os.path.join(RESULTS_DIR, "install-layout.json"), "w", encoding="utf-8") as f:
         json.dump(layout, f, indent=2)
     log(f"Executables found: {layout['exes']}")
+    # I file di configurazione veri: windhawk.ini dice come si chiama la cartella dei dati,
+    # warning.txt dice perche' l'engine non parte (di solito "run the installer first").
+    for rel in ("windhawk.ini", os.path.join("AppData", "settings.ini"),
+                os.path.join("AppData", "Engine", "settings.ini"),
+                os.path.join("AppData", "Engine", "warning.txt")):
+        path = os.path.join(WINDHAWK_DIR, rel)
+        if os.path.isfile(path):
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            for enc in ("utf-16-le", "utf-8-sig", "utf-8"):
+                try:
+                    text = raw.decode(enc)
+                    break
+                except UnicodeDecodeError:
+                    text = raw.decode("latin-1", "replace")
+            log(f"--- {rel} ---")
+            log(text[:1200])
+            with open(os.path.join(RESULTS_DIR, "cfg-" + rel.replace(os.sep, "_")), "w",
+                      encoding="utf-8") as f:
+                f.write(text)
     log(f"Engine dir: {wh['engine_dir']}, AppData: {wh['engine_appdata']}")
     dll_name = f"{meta['id']}_{meta['version']}_100001.dll"
     dll_path = os.path.join(wh["engine_appdata"], "Mods", "64", dll_name)
