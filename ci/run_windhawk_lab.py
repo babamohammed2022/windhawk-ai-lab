@@ -626,6 +626,30 @@ def dump_engine_ini(wh: dict) -> None:
                 log(f"Could not dump {name}: {exc}")
 
 
+def install_windhawk_standard() -> bool:
+    """Installazione standard (senza /PORTABLE): e' l'unica che registra il servizio,
+    le chiavi HKLM\SOFTWARE\Windhawk e la cartella dati come fa l'utente normale.
+    La modalita' portatile invece lascia tutto a carico di chi la usa (noi), e l'engine
+    avviato a mano come servizio non carica le mod."""
+    setup = WINDHAWK_INSTALLER_CACHE
+    if not os.path.isfile(setup):
+        return False
+    log("Running the standard installer (no /PORTABLE) ...")
+    r = subprocess.run([setup, "/S"], capture_output=True, text=True, errors="replace")
+    log(f"installer rc={r.returncode}")
+    time.sleep(20)
+    # La cartella dati dell'installazione standard e' %ProgramData%\Windhawk
+    roots = [
+        os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "Windhawk"),
+        os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Windhawk"),
+    ]
+    for root in roots:
+        if os.path.isdir(root):
+            log(f"Found {root}: {sorted(os.listdir(root))[:15]}")
+    log(f"Service: {service_state()[:300]}")
+    return "RUNNING" in service_state()
+
+
 def install_mod_with_cli(wh: dict, mod_path: str) -> bool:
     """Via ufficiale: windhawk-cli registra il servizio, copia la mod e la abilita.
 
@@ -1002,6 +1026,15 @@ def main() -> int:
     log(f"Interactive desktop ready: {screen_w}x{screen_h} on {os_ver}")
 
     wh = ensure_windhawk_installed()
+
+    # Prima l'installazione standard: se il servizio parte, la cartella dati e' quella vera.
+    if os.environ.get("WINDHAWK_STANDARD_INSTALL", "1") == "1" and install_windhawk_standard():
+        programdata = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "Windhawk")
+        engine_appdata = os.path.join(programdata, "Engine")
+        if os.path.isdir(engine_appdata):
+            wh["engine_appdata"] = engine_appdata
+            log(f"Using the standard data folder: {engine_appdata}")
+
     layout = dump_install_layout(wh)
     with open(os.path.join(RESULTS_DIR, "install-layout.json"), "w", encoding="utf-8") as f:
         json.dump(layout, f, indent=2)
