@@ -217,6 +217,54 @@ $bmp.Dispose()
     return os.path.isfile(out_path)
 
 
+def explorer_pids() -> list[int]:
+    """PIDs dei processi explorer.exe in esecuzione."""
+    r = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq explorer.exe", "/FO", "CSV", "/NH"],
+        capture_output=True, text=True, errors="replace")
+    pids = []
+    for line in (r.stdout or "").splitlines():
+        parts = [p.strip('"') for p in line.split('","')]
+        if len(parts) >= 2 and parts[0].lower() == "explorer.exe":
+            try:
+                pids.append(int(parts[1]))
+            except ValueError:
+                pass
+    return pids
+
+
+def list_visible_windows(limit: int = 40) -> list[dict]:
+    """Finestre top-level visibili con classe, PID e rettangolo: serve a capire cosa c'e' a schermo."""
+    user32 = ctypes.windll.user32
+    out = []
+
+    WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        if len(out) >= limit:
+            return False
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        cls_buf = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls_buf, 256)
+        pid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        r = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        title_buf = ctypes.create_unicode_buffer(128)
+        user32.GetWindowTextW(hwnd, title_buf, 128)
+        out.append({
+            "class": cls_buf.value,
+            "pid": int(pid.value),
+            "rect": [r.left, r.top, r.right, r.bottom],
+            "title": title_buf.value,
+        })
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(cb), 0)
+    return out
+
+
 def enum_mod_windows() -> list[dict]:
     """Elenca le finestre visibili della mod, per nome di classe: un fatto, non un'impressione."""
     user32 = ctypes.windll.user32
@@ -291,8 +339,40 @@ def ensure_explorer_desktop() -> None:
     time.sleep(2.0)
 
 
+class _MOUSEINPUT(ctypes.Structure):
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("mouseData", wintypes.DWORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+    ]
+
+
+class _INPUT(ctypes.Structure):
+    class _U(ctypes.Union):
+        _fields_ = [("mi", _MOUSEINPUT)]
+
+    _anonymous_ = ("u",)
+    _fields_ = [("type", wintypes.DWORD), ("u", _U)]
+
+
 def mouse_move(x: int, y: int) -> None:
-    ctypes.windll.user32.SetCursorPos(int(x), int(y))
+    """Move the pointer with SendInput, NOT SetCursorPos.
+
+    SetCursorPos changes the cursor position without generating input, so a low-level
+    mouse hook (WH_MOUSE_LL, which is what the edge gesture listens to) never sees it.
+    SendInput feeds the real input path, so the hook receives WM_MOUSEMOVE.
+    """
+    user32 = ctypes.windll.user32
+    screen_w = user32.GetSystemMetrics(0)
+    screen_h = user32.GetSystemMetrics(1)
+    abs_x = int(round(x * 65535 / max(1, screen_w - 1)))
+    abs_y = int(round(y * 65535 / max(1, screen_h - 1)))
+    mi = _MOUSEINPUT(abs_x, abs_y, 0, 0x0001 | 0x8000, 0, None)  # MOVE | ABSOLUTE
+    inp = _INPUT(0, _INPUT._U(mi))
+    user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(inp))
 
 
 def mouse_click(x: int, y: int, right: bool = False) -> None:
@@ -654,6 +734,16 @@ def main() -> int:
     run_actions(scenario.get("actions", []), screen_w, screen_h, screenshots)
 
     mod_windows = enum_mod_windows()
+    diag = {
+        "explorer_pids": explorer_pids(),
+        "visible_windows": list_visible_windows(),
+        "windhawk_processes": subprocess.run(
+            ["tasklist", "/FI", "IMAGENAME eq windhawk.exe", "/FO", "CSV", "/NH"],
+            capture_output=True, text=True, errors="replace").stdout,
+    }
+    with open(os.path.join(RESULTS_DIR, "diagnostics.json"), "w", encoding="utf-8") as f:
+        json.dump(diag, f, indent=2)
+    log(f"explorer.exe pids: {diag['explorer_pids']}")
     with open(os.path.join(RESULTS_DIR, "mod-windows.json"), "w", encoding="utf-8") as f:
         json.dump(mod_windows, f, indent=2)
     log(f"Mod windows after the scenario: {mod_windows}")
