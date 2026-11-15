@@ -1286,17 +1286,24 @@ def main() -> int:
     enable_engine_logging(wh)
     restart_engine_service()
 
+    # La cattura deve essere attiva GIA' prima che il servizio parta: l'engine scrive su
+    # OutputDebugString il caricamento delle mod all'avvio, e avviando dbgcapture dopo si
+    # perdono proprio le righe che servono.
     dbg_proc = subprocess.Popen([dbg_exe, dbg_log_path])
     time.sleep(0.5)
 
     log("Starting the Windhawk engine (it needs to run as a service)...")
     start_engine(wh)
 
-    if scenario.get("restartExplorerOnLoad", False):
-        time.sleep(2.0)
-        subprocess.run(["taskkill", "/F", "/IM", "explorer.exe"], capture_output=True)
-        time.sleep(1.0)
-        subprocess.Popen(["explorer.exe"])
+    # L'iniezione avviene quando il processo parte: explorer.exe esisteva gia' da prima
+    # dell'engine, quindi lo si riavvia per dare all'iniezione un processo nuovo su cui
+    # lavorare (e' lo stesso trucco del workflow ufficiale, che riavvia Explorer).
+    log("Restarting explorer.exe so the engine injects into a fresh process...")
+    subprocess.run(["taskkill", "/F", "/IM", "explorer.exe"], capture_output=True)
+    time.sleep(3.0)
+    subprocess.Popen(["explorer.exe"])
+    time.sleep(8.0)
+
 
     target_pids = wait_for_target_process(meta)
     log(f"Target processes running: {target_pids}")
