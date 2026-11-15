@@ -619,10 +619,37 @@ def dump_engine_ini(wh: dict) -> None:
                 log(f"Could not dump {name}: {exc}")
 
 
+def service_state(name: str = "Windhawk") -> str:
+    r = subprocess.run(["sc", "query", name], capture_output=True, text=True, errors="replace")
+    return (r.stdout or r.stderr or "").strip()
+
+
+def install_service(wh: dict) -> bool:
+    """L'installer /PORTABLE non registra il servizio: senza servizio l'engine non parte
+    (-service-start torna 1060, "servizio inesistente"). Lo si crea a mano e lo si avvia."""
+    exe = wh["windhawk_exe"]
+    log(f"Service state before: {service_state()[:200]}")
+    subprocess.run(["sc", "stop", "Windhawk"], capture_output=True)
+    subprocess.run(["sc", "delete", "Windhawk"], capture_output=True)
+    r = subprocess.run(
+        ["sc", "create", "Windhawk", "binPath=", f'"{exe}" -service', "start=", "auto",
+         "DisplayName=", "Windhawk"],
+        capture_output=True, text=True, errors="replace")
+    log(f"sc create: rc={r.returncode} {(r.stdout or '').strip()} {(r.stderr or '').strip()}")
+    r = subprocess.run(["sc", "start", "Windhawk"], capture_output=True, text=True, errors="replace")
+    log(f"sc start: rc={r.returncode} {(r.stdout or '').strip()} {(r.stderr or '').strip()}")
+    time.sleep(8)
+    log(f"Service state after: {service_state()[:300]}")
+    return "RUNNING" in service_state()
+
+
 def start_engine(wh: dict) -> None:
     """Avvia l'engine di Windhawk come fa l'installer, non con -tray-only."""
     exe = wh["windhawk_exe"]
-    for args in (["-service-start"], ["-service"], ["-tray-only"]):
+    if install_service(wh):
+        log("Engine service is running")
+        return
+    for args in (["-service-start"], ["-tray-only"]):
         log(f"windhawk.exe {' '.join(args)}")
         proc = subprocess.Popen([exe, *args], cwd=WINDHAWK_DIR,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
