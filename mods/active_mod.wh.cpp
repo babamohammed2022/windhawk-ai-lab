@@ -1960,6 +1960,21 @@ struct LocalDescriptor {
     PSECURITY_DESCRIPTOR p = nullptr;
     ~LocalDescriptor() { if (p) LocalFree(p); }
 };
+// Managed-storage regression evidence: runtime revision
+// 85355183bf4745249cb13118b0c69acb8bdb31df, workflow run 48848919221.
+// https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48848919221
+// Server 2022/2025, each normal + XP: all four jobs passed. Each job verified
+// actual launches from <mod-storage>/<mod-id>/<user-SID>/taskmgr.exe, navigation
+// and live layout. Storage fixture: 23/23 checks (including no SID directory
+// after initialization, exact containment, rejection of an unprotected
+// precreated SID root, lazy creation, reparse/hardlink rejection, pinning and
+// a real second user's denied writes). Resource fixture: 16/16; Italian layout
+// fixture: 27/27. Zero compiler warnings and no session crash/hang events.
+// The standalone fixture emulates Wh_GetModStoragePath in an isolated temporary
+// root; the actual mod launch probes use Windhawk's real managed-storage API.
+// No full Windhawk uninstall, service-account process or UAC test is claimed.
+// Disabling does not delete a shared cache while another host is using it;
+// deletion belongs to Windhawk's managed mod-storage removal lifecycle.
 static std::wstring g_storageRoot;
 static Bytes g_userSid;
 static std::wstring g_userSidText;
