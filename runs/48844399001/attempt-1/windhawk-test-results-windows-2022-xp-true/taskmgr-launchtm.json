@@ -1,0 +1,124 @@
+{
+  "name": "taskmgr-launchtm",
+  "expect": "mod executable running with a visible window",
+  "ok": true,
+  "skipped": false,
+  "processes": [
+    {
+      "ProcessId": 7156,
+      "ParentProcessId": 1052,
+      "ExecutablePath": "C:\\Users\\runneradmin\\AppData\\Local\\Windhawk-Taskmgr-Restorer\\taskmgr.exe"
+    }
+  ],
+  "classic_processes": [
+    {
+      "ProcessId": 7156,
+      "ParentProcessId": 1052,
+      "ExecutablePath": "C:\\Users\\runneradmin\\AppData\\Local\\Windhawk-Taskmgr-Restorer\\taskmgr.exe"
+    }
+  ],
+  "classic_windows": [
+    {
+      "class": "#32770",
+      "pid": 7156,
+      "rect": [
+        10,
+        10,
+        422,
+        470
+      ],
+      "title": "Windows Task Manager"
+    }
+  ],
+  "scope": "Windows Server hosted runner; not a Win10 shortcut or UAC test",
+  "security_fixture": {
+    "ok": true,
+    "exit_code": 0
+  },
+  "resource_security_fixture": {
+    "ok": true,
+    "exit_code": 0
+  },
+  "navigation": {
+    "ok": true,
+    "live_layout": [
+      {
+        "action": "Live subclass restores a deliberately narrowed button",
+        "ok": true
+      },
+      {
+        "action": "Live resized button row stays inside page without overlap",
+        "ok": true
+      }
+    ],
+    "pid": 7156,
+    "tab_count": 5,
+    "xp_style": true,
+    "steps": [
+      {
+        "action": "Ctrl+Tab",
+        "expected": 1,
+        "selected": 1,
+        "responsive": true,
+        "ok": true
+      },
+      {
+        "action": "Ctrl+Tab",
+        "expected": 2,
+        "selected": 2,
+        "responsive": true,
+        "ok": true
+      },
+      {
+        "action": "Ctrl+Tab",
+        "expected": 3,
+        "selected": 3,
+        "responsive": true,
+        "ok": true
+      },
+      {
+        "action": "Ctrl+Tab",
+        "expected": 4,
+        "selected": 4,
+        "responsive": true,
+        "ok": true
+      },
+      {
+        "action": "Ctrl+Tab",
+        "expected": 0,
+        "selected": 0,
+        "responsive": true,
+        "ok": true
+      },
+      {
+        "action": "Open/close File",
+        "menu_opened": true,
+        "menu_closed": true,
+        "responsive": true,
+        "ok": true
+      },
+      {
+        "action": "Open/close Options",
+        "menu_opened": true,
+        "menu_closed": true,
+        "responsive": true,
+        "ok": true
+      },
+      {
+        "action": "Open/close View",
+        "menu_opened": true,
+        "menu_closed": true,
+        "responsive": true,
+        "ok": true
+      }
+    ],
+    "scope": "Read-only normal/XP tab and three-menu keyboard smoke test; not full functionality, localization, UAC or stress certification"
+  },
+  "layout_fixture": {
+    "ok": true,
+    "exit_code": 0
+  },
+  "launcher_exit": 0,
+  "launcher_stdout": "",
+  "launcher_stderr": ""
+}
