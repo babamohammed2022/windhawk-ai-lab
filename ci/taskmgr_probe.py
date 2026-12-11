@@ -49,9 +49,13 @@ def probe(step, results_dir, windows, screenshot):
         with open(os.path.join(results_dir, 'security-fixture.txt'), 'w', encoding='utf-8') as f:
             f.write(fixture.stdout + fixture.stderr)
         result['security_fixture'] = {'ok': fixture.returncode == 0, 'exit_code': fixture.returncode}
+        resource_fixture = subprocess.run([os.path.join(os.path.dirname(__file__), 'resource-security-fixture.exe'), str(own[0]['ExecutablePath'])], capture_output=True, text=True, timeout=90)
+        with open(os.path.join(results_dir, 'resource-security-fixture.txt'), 'w', encoding='utf-8') as f:
+            f.write(resource_fixture.stdout + resource_fixture.stderr)
+        result['resource_security_fixture'] = {'ok': resource_fixture.returncode == 0, 'exit_code': resource_fixture.returncode}
         from taskmgr_navigation import navigate
         result['navigation'] = navigate(int(own[0]['ProcessId']), screenshot, results_dir)
-        result['ok'] = result['ok'] and result['navigation']['ok'] and result['security_fixture']['ok']
+        result['ok'] = result['ok'] and result['navigation']['ok'] and result['security_fixture']['ok'] and result['resource_security_fixture']['ok']
     if launch.poll() is not None:
         out, err = launch.communicate()
         result.update(launcher_exit=launch.returncode, launcher_stdout=out, launcher_stderr=err)
