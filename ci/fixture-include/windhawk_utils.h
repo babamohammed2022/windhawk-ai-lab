@@ -11,3 +11,5 @@ extern const wchar_t* Wh_GetStringSetting(const wchar_t*);
 extern void Wh_FreeStringSetting(const wchar_t*);
 extern size_t Wh_GetModStoragePath(wchar_t*,size_t);
 namespace WindhawkUtils { template<class A,class B,class C> bool SetFunctionHook(A,B,C) {return true;} }
+
+namespace WindhawkUtils { using WH_SUBCLASSPROC=LRESULT(CALLBACK*)(HWND,UINT,WPARAM,LPARAM,DWORD_PTR); inline BOOL SetWindowSubclassFromAnyThread(HWND,WH_SUBCLASSPROC,DWORD_PTR){return FALSE;} inline void RemoveWindowSubclassFromAnyThread(HWND,WH_SUBCLASSPROC){} }

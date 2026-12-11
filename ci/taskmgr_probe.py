@@ -55,7 +55,19 @@ def probe(step, results_dir, windows, screenshot):
         result['resource_security_fixture'] = {'ok': resource_fixture.returncode == 0, 'exit_code': resource_fixture.returncode}
         from taskmgr_navigation import navigate
         result['navigation'] = navigate(int(own[0]['ProcessId']), screenshot, results_dir)
-        result['ok'] = result['ok'] and result['navigation']['ok'] and result['security_fixture']['ok'] and result['resource_security_fixture']['ok']
+        layout = subprocess.Popen([os.path.join(os.path.dirname(__file__), 'layout-fixture.exe')], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        layout_lines = []
+        for line in layout.stdout:
+            layout_lines.append(line)
+            if line.startswith('FONT_SCALE '):
+                scale = line.split()[1]
+                time.sleep(.3)
+                screenshot(os.path.join(results_dir, 'italian-layout-font-scale-' + scale + '.png'))
+        layout.wait(timeout=30)
+        with open(os.path.join(results_dir, 'layout-fixture.txt'), 'w', encoding='utf-8') as f:
+            f.write(''.join(layout_lines))
+        result['layout_fixture'] = {'ok': layout.returncode == 0, 'exit_code': layout.returncode}
+        result['ok'] = result['ok'] and result['navigation']['ok'] and result['security_fixture']['ok'] and result['resource_security_fixture']['ok'] and result['layout_fixture']['ok']
     if launch.poll() is not None:
         out, err = launch.communicate()
         result.update(launcher_exit=launch.returncode, launcher_stdout=out, launcher_stderr=err)
