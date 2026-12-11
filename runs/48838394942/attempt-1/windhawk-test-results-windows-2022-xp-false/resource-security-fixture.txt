@@ -1,0 +1,17 @@
+PASS verified source copied to independent fixture
+PASS EXE and MUI preparation
+PASS verified EXE and MUI pinned
+PASS EXE overwrite blocked during launch pin
+PASS MUI overwrite blocked during launch pin
+PASS MUI tamper fixture written
+PASS altered MUI rejected before launch
+PASS generated MUI restored
+PASS EXE tamper fixture written
+PASS altered source EXE rejected before launch
+PASS verified source restored
+PASS restored resources accepted
+PASS exact compatibility fixture prepared
+PASS exact compatibility copy accepted
+PASS compatibility tamper fixture written
+PASS altered compatibility copy rejected
+TOTAL 16 passed, 0 failed
