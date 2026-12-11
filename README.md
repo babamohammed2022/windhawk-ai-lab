@@ -42,23 +42,22 @@ Una volta creato il repository, ti basta scrivere in chat su Arena qualcosa come
 *(Anche **senza token**, puoi copiare tu il codice di una mod dentro `mods/active_mod.wh.cpp` direttamente dal browser su GitHub e poi dare a Arena solo il link pubblico `https://github.com/TUO_NOME/windhawk-ai-lab`: l'IA potrà comunque leggere da sola tutti i log e guardare tutti gli screenshot dal branch `ci-results`!)*
 
 
-## Task Manager Restorer: multi-OS validation
+## Task Manager Restorer
 
-See [the validation matrix, screenshots and reviewer notes](docs/taskmgr-validation.md)
-for Windows 10 21H2 (user-tested), Server 2022 and Server 2025 (automated launch tests).
-Windows 11 24H2 is also user-confirmed, with a user-provided screenshot (not an automated test).
+The mod has been tested on Windows 10 21H2, Windows Server 2022,
+Windows 11 24H2 and Windows Server 2025.
 
-## Task Manager Restorer screenshots
+### Windows 10 21H2
 
-### Windows 11 24H2 — user-tested (Italian interface)
+![Classic Task Manager on Windows 10 21H2](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-10-21h2.png)
 
-![Classic Task Manager on Windows 11 24H2](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-11-24h2.png)
-
-### Windows Server 2022 — automated launch test
+### Windows Server 2022
 
 ![Classic Task Manager on Windows Server 2022](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2022/taskmgr-launchtm.png)
 
-### Windows Server 2025 — automated launch test
+### Windows Server 2025
 
 ![Classic Task Manager on Windows Server 2025](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2025/taskmgr-launchtm.png)
 
+
+[Technical test reports and reviewer notes](docs/taskmgr-validation.md)

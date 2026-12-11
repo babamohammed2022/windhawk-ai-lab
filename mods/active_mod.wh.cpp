@@ -22,15 +22,18 @@ one. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
 symbol server, verifies its SHA-256 and generates the language files (`.mui`).
 No system file is modified.
 
-### Windows 11 24H2 — user-tested (Italian interface)
+The mod has been tested on Windows 10 21H2, Windows Server 2022,
+Windows 11 24H2 and Windows Server 2025.
 
-![Classic Task Manager on Windows 11 24H2](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-11-24h2.png)
+### Windows 10 21H2
 
-### Windows Server 2022 — automated launch test
+![Classic Task Manager on Windows 10 21H2](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-10-21h2.png)
+
+### Windows Server 2022
 
 ![Classic Task Manager on Windows Server 2022](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2022/taskmgr-launchtm.png)
 
-### Windows Server 2025 — automated launch test
+### Windows Server 2025
 
 ![Classic Task Manager on Windows Server 2025](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2025/taskmgr-launchtm.png)
 
@@ -80,24 +83,6 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
 * Instance confirmation requires Windhawk to load this mod into `taskmgr.exe`.
   Its absence alone is not proof of a failed launch.
 
-## Validation scope
-* **Windows 10 21H2:** user-reported real-machine testing confirmed classic
-  Task Manager launches, including the Run dialog after the PIDL routing fix.
-  This is not an automated test report or a certification of every launch route.
-* **Windows Server 2022, build 20348.5870, and Windows Server 2025,
-  build 26100.33828:** automated real-Windows testing confirmed LaunchTM,
-  PowerShell and CMD launches on each system (3/3 probes per OS). Each probe
-  checked the private executable path and a visible window owned by that PID.
-  No application crashes or hangs were reported during these test sessions;
-  both compilations reported zero warnings.
-  [Workflow and artifacts](https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48800646734).
-  [Reports and screenshots](https://github.com/babamohammed2022/windhawk-ai-lab/blob/ci-results/runs/48800646734/attempt-1/README.md).
-* **Windows 11 24H2:** user-reported working on a real machine, with an
-  Italian-interface screenshot showing the classic Services tab. This is
-  user-provided evidence, not an automated test or full feature certification.
-* Automated launch probes do not certify UAC, security-screen shortcuts,
-  reboot/unload restoration, every translation, or all Task Manager functions.
-
 ## Compatibility
 * Compatibility and shortcut routing vary by Windows build and Windhawk setup.
   Linux/Wine testbench results are not a substitute for Windows runtime testing.
@@ -110,11 +95,12 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
 */
 // ==/WindhawkModReadme==
 
-// Reviewer note: validation evidence and its limits are recorded in the README
-// above. Server 2025 probes verify private-image PID + visible-window ownership,
+// Reviewer note: detailed validation evidence and limits are recorded in
+// docs/taskmgr-validation.md in the windhawk-ai-lab repository. Server 2025 probes verify private-image PID + visible-window ownership,
 // not only launch-request acceptance. Win10 21H2 evidence is user-reported.
 // Server 2022 and 2025 passed 3 launch probes each in workflow run 48800646734.
-// Windows 11 24H2: user-confirmed working, with a user-provided screenshot.
+// Windows 11 24H2: user-confirmed working in a separate manual test.
+// The Italian screenshot is Windows 10 21H2, not Windows 11 24H2.
 // Do not infer desktop-Windows coverage from a shared Server build family.
 
 // ==WindhawkModSettings==
