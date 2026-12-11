@@ -40,3 +40,10 @@ Una volta creato il repository, ti basta scrivere in chat su Arena qualcosa come
 > *"Ecco il mio laboratorio Windhawk: `https://github.com/TUO_NOME/windhawk-ai-lab` e il token `github_pat_...` (leggi `AGENTS.md` nel repo). Voglio creare una mod Windhawk per avere la barra delle applicazioni di Windows 10: scrivila in `mods/active_mod.wh.cpp`, falla girare su GitHub Actions, controlla gli screenshot su `ci-results` e sistemala finché non è perfetta."*
 
 *(Anche **senza token**, puoi copiare tu il codice di una mod dentro `mods/active_mod.wh.cpp` direttamente dal browser su GitHub e poi dare a Arena solo il link pubblico `https://github.com/TUO_NOME/windhawk-ai-lab`: l'IA potrà comunque leggere da sola tutti i log e guardare tutti gli screenshot dal branch `ci-results`!)*
+
+
+## Task Manager Restorer: multi-OS validation
+
+See [the validation matrix, screenshots and reviewer notes](docs/taskmgr-validation.md)
+for Windows 10 21H2 (user-tested), Server 2022 and Server 2025 (automated launch tests).
+Windows 11 24H2 has not been separately verified.
