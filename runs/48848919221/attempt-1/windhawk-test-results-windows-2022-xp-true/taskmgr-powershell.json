@@ -1,0 +1,37 @@
+{
+  "name": "taskmgr-powershell",
+  "expect": "mod executable running with a visible window",
+  "ok": true,
+  "skipped": false,
+  "processes": [
+    {
+      "ProcessId": 1260,
+      "ParentProcessId": 8140,
+      "ExecutablePath": "C:\\ProgramData\\Windhawk\\Engine\\ModsWritable\\mod-storage\\local@win7-style-task-manager-restorer\\S-1-5-21-3860137085-3581361286-3366684211-500\\taskmgr.exe"
+    }
+  ],
+  "classic_processes": [
+    {
+      "ProcessId": 1260,
+      "ParentProcessId": 8140,
+      "ExecutablePath": "C:\\ProgramData\\Windhawk\\Engine\\ModsWritable\\mod-storage\\local@win7-style-task-manager-restorer\\S-1-5-21-3860137085-3581361286-3366684211-500\\taskmgr.exe"
+    }
+  ],
+  "classic_windows": [
+    {
+      "class": "#32770",
+      "pid": 1260,
+      "rect": [
+        10,
+        10,
+        422,
+        470
+      ],
+      "title": "Windows Task Manager"
+    }
+  ],
+  "scope": "Windows Server hosted runner; not a Win10 shortcut or UAC test",
+  "launcher_exit": 0,
+  "launcher_stdout": "",
+  "launcher_stderr": ""
+}

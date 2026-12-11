@@ -1,0 +1,31 @@
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian status column includes text + padding
+PASS both list columns stay in viewport
+PASS page remains responsive
+FONT_SCALE 96 root=0x3029a page=0x1029c
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian status column includes text + padding
+PASS both list columns stay in viewport
+PASS page remains responsive
+FONT_SCALE 144 root=0x4029a page=0x2029c
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian button fits measured caption + padding
+PASS button inside page without overlap
+PASS Italian status column includes text + padding
+PASS both list columns stay in viewport
+PASS page remains responsive
+FONT_SCALE 192 root=0x5029a page=0x3029c
+TOTAL 27 passed, 0 failed

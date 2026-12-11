@@ -1,0 +1,24 @@
+PASS private storage initialized
+PASS initialization does not create SID directory
+PASS SID directory is inside managed storage
+PASS precreated unprotected SID root refused
+PASS private storage created lazily
+PASS private storage reusable
+PASS precreated unprotected directory refused
+PASS reparse fixture created
+PASS directory reparse point refused
+PASS protected file written
+PASS protected identical file reused
+PASS verified file pinned
+PASS write denied while pinned
+PASS delete denied while pinned
+PASS pinned-handle bytes correct
+PASS hardlink fixture created
+PASS multiple-link file refused
+PASS multiple-link file not overwritten
+PASS second non-admin test account created
+PASS second-user logon
+PASS other user cannot plant adjacent DLL
+PASS other user cannot modify private file
+PASS temporary account removed
+TOTAL 23 passed, 0 failed
