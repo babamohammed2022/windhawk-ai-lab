@@ -7,7 +7,7 @@
 | Windows 10 21H2 | User-reported real-machine testing and instance logs, including Run dialog after the PIDL fix | User confirmed working; not an automated certification |
 | Windows Server 2022, 10.0.20348.5870 x64 | GitHub-hosted runner, private executable + visible-window PID checks | 3/3 launch probes passed |
 | Windows Server 2025, 10.0.26100.33828 x64 | GitHub-hosted runner, private executable + visible-window PID checks | 3/3 launch probes passed |
-| Windows 11 24H2 | No separate test | Not verified; Server 2025 is not a substitute |
+| Windows 11 24H2 | User-reported real-machine testing, with Italian-interface screenshot | User confirmed working; not an automated certification |
 
 [Workflow run](https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48800646734)
 
@@ -19,6 +19,14 @@ crashes or hangs during their test sessions. The three probes launch through
 LaunchTM, Windows PowerShell and CMD. Each requires a Task Manager process
 running from the mod storage directory and a visible window owned by that PID.
 Screenshots were inspected as additional evidence of the classic interface.
+
+## Windows 11 24H2 — user-provided evidence
+
+![Classic Task Manager on Windows 11 24H2](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-11-24h2.png)
+
+The user confirmed this configuration was working. The screenshot shows the
+classic Services tab in Italian; it does not establish all launch routes or
+full translation coverage. This evidence is separate from the Server CI run.
 
 ## Windows Server 2022
 

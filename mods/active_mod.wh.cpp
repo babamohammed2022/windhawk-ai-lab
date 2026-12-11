@@ -22,6 +22,18 @@ one. It downloads the executable (Microsoft build 10.0.22621) from the Microsoft
 symbol server, verifies its SHA-256 and generates the language files (`.mui`).
 No system file is modified.
 
+### Windows 11 24H2 — user-tested (Italian interface)
+
+![Classic Task Manager on Windows 11 24H2](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-11-24h2.png)
+
+### Windows Server 2022 — automated launch test
+
+![Classic Task Manager on Windows Server 2022](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2022/taskmgr-launchtm.png)
+
+### Windows Server 2025 — automated launch test
+
+![Classic Task Manager on Windows Server 2025](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2025/taskmgr-launchtm.png)
+
 ## Features
 * **Languages:** English, Italian, Spanish, French, Portuguese, German, Polish,
   Russian, Ukrainian and Simplified Chinese. Translation coverage varies by
@@ -80,8 +92,9 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
   both compilations reported zero warnings.
   [Workflow and artifacts](https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48800646734).
   [Reports and screenshots](https://github.com/babamohammed2022/windhawk-ai-lab/blob/ci-results/runs/48800646734/attempt-1/README.md).
-* **Windows 11 24H2:** not separately verified. Server 2025's build family
-  must not be used as evidence of testing Windows 11 24H2.
+* **Windows 11 24H2:** user-reported working on a real machine, with an
+  Italian-interface screenshot showing the classic Services tab. This is
+  user-provided evidence, not an automated test or full feature certification.
 * Automated launch probes do not certify UAC, security-screen shortcuts,
   reboot/unload restoration, every translation, or all Task Manager functions.
 
@@ -101,7 +114,7 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
 // above. Server 2025 probes verify private-image PID + visible-window ownership,
 // not only launch-request acceptance. Win10 21H2 evidence is user-reported.
 // Server 2022 and 2025 passed 3 launch probes each in workflow run 48800646734.
-// Windows 11 24H2 has not been separately tested.
+// Windows 11 24H2: user-confirmed working, with a user-provided screenshot.
 // Do not infer desktop-Windows coverage from a shared Server build family.
 
 // ==WindhawkModSettings==

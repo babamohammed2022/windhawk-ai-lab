@@ -46,4 +46,19 @@ Una volta creato il repository, ti basta scrivere in chat su Arena qualcosa come
 
 See [the validation matrix, screenshots and reviewer notes](docs/taskmgr-validation.md)
 for Windows 10 21H2 (user-tested), Server 2022 and Server 2025 (automated launch tests).
-Windows 11 24H2 has not been separately verified.
+Windows 11 24H2 is also user-confirmed, with a user-provided screenshot (not an automated test).
+
+## Task Manager Restorer screenshots
+
+### Windows 11 24H2 — user-tested (Italian interface)
+
+![Classic Task Manager on Windows 11 24H2](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/user-evidence/windows-11-24h2.png)
+
+### Windows Server 2022 — automated launch test
+
+![Classic Task Manager on Windows Server 2022](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2022/taskmgr-launchtm.png)
+
+### Windows Server 2025 — automated launch test
+
+![Classic Task Manager on Windows Server 2025](https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/ci-results/runs/48800646734/attempt-1/windhawk-test-results-windows-2025/taskmgr-launchtm.png)
+
