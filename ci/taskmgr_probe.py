@@ -37,7 +37,9 @@ def probe(step, results_dir, windows, screenshot):
         time.sleep(1)
     time.sleep(4)
     visible = windows()
-    own = [p for p in found if '\\appdata\\local\\windhawk-taskmgr-restorer\\' in str(p.get('ExecutablePath', '')).lower()]
+    own = [p for p in found
+           if '\\mod-storage\\' in os.path.normpath(str(p.get('ExecutablePath', ''))).lower()
+           and 'win7-style-task-manager-restorer\\s-1-' in os.path.normpath(str(p.get('ExecutablePath', ''))).lower()]
     own_pids = {int(p['ProcessId']) for p in own}
     matching_windows = [w for w in visible if w.get('pid') in own_pids]
     result = {'name': name, 'expect': 'mod executable running with a visible window',

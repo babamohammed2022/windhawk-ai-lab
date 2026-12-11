@@ -10,6 +10,17 @@
 #include <iostream>
 using Bytes = std::vector<unsigned char>;
 static std::wstring g_dir;
+// Standalone fixture boundary: emulate ONLY Windhawk's managed storage-path
+// API in an isolated temporary root. Real CI mod loads use the real API.
+size_t Wh_GetModStoragePath(wchar_t* out, size_t count) {
+    WCHAR temporary[MAX_PATH]{};
+    if (!GetTempPathW(ARRAYSIZE(temporary), temporary)) return 0;
+    std::wstring root = std::wstring(temporary) + L"WhTaskmgrStorageFixture-" + std::to_wstring(GetCurrentProcessId());
+    if (!CreateDirectoryW(root.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return 0;
+    if (root.size() >= count) return 0;
+    wcscpy_s(out, count, root.c_str());
+    return root.size();
+}
 struct PrivateHandle {
     HANDLE h = INVALID_HANDLE_VALUE;
     PrivateHandle() = default;
@@ -24,6 +35,7 @@ struct LocalDescriptor {
     PSECURITY_DESCRIPTOR p = nullptr;
     ~LocalDescriptor() { if (p) LocalFree(p); }
 };
+static std::wstring g_storageRoot;
 static Bytes g_userSid;
 static std::wstring g_userSidText;
 static LocalDescriptor g_privateSd;
@@ -81,6 +93,10 @@ static bool PinDirectory(const std::wstring& path, bool privateDirectory) {
     return true;
 }
 static bool EnsurePrivateDirectory(const std::wstring& path) {
+    // Pin the shared mod-storage parent before creating/opening its SID child.
+    // Never trust its ACL as authorization to execute: the child and every
+    // runtime file must independently pass PrivateObject's owner/DACL checks.
+    if (g_storageRoot.empty() || (path == g_dir && !PinDirectory(g_storageRoot, false))) return false;
     SECURITY_ATTRIBUTES sa{sizeof(sa), g_privateSd.p, FALSE};
     if (!CreateDirectoryW(path.c_str(), &sa) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     return PinDirectory(path, true);
@@ -93,6 +109,9 @@ static bool InitializePrivateStorage() {
     Bytes buffer(size);
     if (!size || !GetTokenInformation(token.h, TokenUser, buffer.data(), size, &size)) return false;
     PSID sid = reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid;
+    // No resource preparation or directories for built-in service identities.
+    if (IsWellKnownSid(sid, WinLocalSystemSid) || IsWellKnownSid(sid, WinLocalServiceSid) ||
+        IsWellKnownSid(sid, WinNetworkServiceSid)) return false;
     g_userSid.resize(GetLengthSid(sid));
     if (!CopySid(static_cast<DWORD>(g_userSid.size()), g_userSid.data(), sid)) return false;
     LPWSTR text = nullptr;
@@ -103,29 +122,16 @@ static bool InitializePrivateStorage() {
         L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + g_userSidText + L")";
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
                                                              &g_privateSd.p, nullptr)) return false;
-    // Resolve the current user's known folder, not an environment-variable path.
-    PWSTR local = nullptr;
-    const GUID localAppData = {0xF1B32785,0x6FBA,0x4FCF,{0x9D,0x55,0x7B,0x8E,0x7F,0x15,0x70,0x91}};
-    HRESULT hr = SHGetKnownFolderPath(localAppData, KF_FLAG_DEFAULT, nullptr, &local);
-    std::wstring base;
-    try { if (SUCCEEDED(hr) && local) base = local; }
-    catch (...) { CoTaskMemFree(local); throw; }
-    CoTaskMemFree(local);
-    // Conservatively decline redirected/network/removable profiles and any
-    // reparse component. Keep ancestor handles open to prevent path renaming.
-    if (base.size() < 3 || base[1] != L':' || base[2] != L'\\' ||
-        base.find(L"..") != std::wstring::npos || base.size() > MAX_PATH - 100) return false;
-    std::wstring root = base.substr(0, 3);
-    DWORD flags = 0;
-    if (GetDriveTypeW(root.c_str()) != DRIVE_FIXED ||
-        !GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) ||
-        !(flags & FS_PERSISTENT_ACLS)) return false;
-    if (!PinDirectory(root, false)) return false;
-    for (size_t end = 3; end < base.size(); ++end)
-        if (base[end] == L'\\' && !PinDirectory(base.substr(0, end), false)) return false;
-    if (!PinDirectory(base, false)) return false;
-    g_dir = base + L"\\Windhawk-Taskmgr-Restorer-security-fixture";
-    return EnsurePrivateDirectory(g_dir);
+    WCHAR storage[MAX_PATH]{};
+    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) return false;
+    g_storageRoot = storage;
+    while (g_storageRoot.size() > 3 && g_storageRoot.back() == L'\\') g_storageRoot.pop_back();
+    if (g_storageRoot.empty() || g_storageRoot.size() + g_userSidText.size() + 40 >= MAX_PATH) return false;
+    g_dir = g_storageRoot + L"\\" + g_userSidText;
+    // Path/identity setup only: no SID-directory creation or ancestor pinning
+    // in Wh_ModInit. Windhawk's API may create its own managed storage root.
+    // The SID directory is created/verified lazily by setup or a launch.
+    return true;
 }
 static bool ReadHandleBytes(HANDLE file, Bytes& out) {
     LARGE_INTEGER size{}, start{};
@@ -176,6 +182,12 @@ int main() {
  try {
     Check("private storage initialized", InitializePrivateStorage());
     if (g_dir.empty() || !g_privateSd.p) return 1;
+    Check("initialization does not create SID directory", GetFileAttributesW(g_dir.c_str()) == INVALID_FILE_ATTRIBUTES && GetLastError() == ERROR_FILE_NOT_FOUND);
+    Check("SID directory is inside managed storage", g_dir == g_storageRoot + L"\\" + g_userSidText);
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    Check("precreated unprotected SID root refused", !EnsurePrivateDirectory(g_dir));
+    RemoveDirectoryW(g_dir.c_str());
+    Check("private storage created lazily", EnsurePrivateDirectory(g_dir));
     Check("private storage reusable", EnsurePrivateDirectory(g_dir));
     std::wstring bad = g_dir + L"\\inherited-not-protected";
     CreateDirectoryW(bad.c_str(), nullptr);

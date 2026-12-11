@@ -51,7 +51,7 @@ Windows 11 24H2 and Windows Server 2025.
 
 ## Downloads and fallback
 * The executable is downloaded from `msdl.microsoft.com` and cached in a
-  private per-user folder under Local AppData. Language resources are generated
+  private per-user folder inside Windhawk mod storage. Language resources are generated
   locally. Download is automatic; there is no setting to disable it.
   If private storage cannot be validated, Windows keeps its system Task Manager.
 * Launch hooks never download files. Missing or invalid resources use the
@@ -1905,8 +1905,13 @@ static std::atomic<bool> g_bypass{false};
 static HANDLE g_downloadThread, g_hotkeyThread, g_stop;
 static DWORD g_hotkeyThreadId;
 
-// Security model: separate per-user local storage; never execute from shared
-// Windhawk mod storage. Existing objects are verified, never silently re-ACL'd.
+// Security model: protected per-user SID child INSIDE Windhawk mod storage;
+// never execute directly from its shared root. Existing objects are verified,
+// never silently re-ACL'd. Windhawk owns the storage lifecycle/removal.
+// Initialization only resolves identity/path; resource setup or a launch lazily
+// creates the SID child. Built-in SYSTEM/LocalService/NetworkService are skipped.
+// Older experimental LocalAppData caches are not executed, migrated or deleted
+// automatically: do not recursively delete untrusted/reparse legacy paths.
 // Microsoft references:
 // https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew
 // https://learn.microsoft.com/windows/win32/api/aclapi/nf-aclapi-getsecurityinfo
@@ -1955,6 +1960,7 @@ struct LocalDescriptor {
     PSECURITY_DESCRIPTOR p = nullptr;
     ~LocalDescriptor() { if (p) LocalFree(p); }
 };
+static std::wstring g_storageRoot;
 static Bytes g_userSid;
 static std::wstring g_userSidText;
 static LocalDescriptor g_privateSd;
@@ -2012,6 +2018,10 @@ static bool PinDirectory(const std::wstring& path, bool privateDirectory) {
     return true;
 }
 static bool EnsurePrivateDirectory(const std::wstring& path) {
+    // Pin the shared mod-storage parent before creating/opening its SID child.
+    // Never trust its ACL as authorization to execute: the child and every
+    // runtime file must independently pass PrivateObject's owner/DACL checks.
+    if (g_storageRoot.empty() || (path == g_dir && !PinDirectory(g_storageRoot, false))) return false;
     SECURITY_ATTRIBUTES sa{sizeof(sa), g_privateSd.p, FALSE};
     if (!CreateDirectoryW(path.c_str(), &sa) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     return PinDirectory(path, true);
@@ -2024,6 +2034,9 @@ static bool InitializePrivateStorage() {
     Bytes buffer(size);
     if (!size || !GetTokenInformation(token.h, TokenUser, buffer.data(), size, &size)) return false;
     PSID sid = reinterpret_cast<TOKEN_USER*>(buffer.data())->User.Sid;
+    // No resource preparation or directories for built-in service identities.
+    if (IsWellKnownSid(sid, WinLocalSystemSid) || IsWellKnownSid(sid, WinLocalServiceSid) ||
+        IsWellKnownSid(sid, WinNetworkServiceSid)) return false;
     g_userSid.resize(GetLengthSid(sid));
     if (!CopySid(static_cast<DWORD>(g_userSid.size()), g_userSid.data(), sid)) return false;
     LPWSTR text = nullptr;
@@ -2034,29 +2047,16 @@ static bool InitializePrivateStorage() {
         L"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;" + g_userSidText + L")";
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1,
                                                              &g_privateSd.p, nullptr)) return false;
-    // Resolve the current user's known folder, not an environment-variable path.
-    PWSTR local = nullptr;
-    const GUID localAppData = {0xF1B32785,0x6FBA,0x4FCF,{0x9D,0x55,0x7B,0x8E,0x7F,0x15,0x70,0x91}};
-    HRESULT hr = SHGetKnownFolderPath(localAppData, KF_FLAG_DEFAULT, nullptr, &local);
-    std::wstring base;
-    try { if (SUCCEEDED(hr) && local) base = local; }
-    catch (...) { CoTaskMemFree(local); throw; }
-    CoTaskMemFree(local);
-    // Conservatively decline redirected/network/removable profiles and any
-    // reparse component. Keep ancestor handles open to prevent path renaming.
-    if (base.size() < 3 || base[1] != L':' || base[2] != L'\\' ||
-        base.find(L"..") != std::wstring::npos || base.size() > MAX_PATH - 100) return false;
-    std::wstring root = base.substr(0, 3);
-    DWORD flags = 0;
-    if (GetDriveTypeW(root.c_str()) != DRIVE_FIXED ||
-        !GetVolumeInformationW(root.c_str(), nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) ||
-        !(flags & FS_PERSISTENT_ACLS)) return false;
-    if (!PinDirectory(root, false)) return false;
-    for (size_t end = 3; end < base.size(); ++end)
-        if (base[end] == L'\\' && !PinDirectory(base.substr(0, end), false)) return false;
-    if (!PinDirectory(base, false)) return false;
-    g_dir = base + L"\\Windhawk-Taskmgr-Restorer";
-    return EnsurePrivateDirectory(g_dir);
+    WCHAR storage[MAX_PATH]{};
+    if (!Wh_GetModStoragePath(storage, ARRAYSIZE(storage))) return false;
+    g_storageRoot = storage;
+    while (g_storageRoot.size() > 3 && g_storageRoot.back() == L'\\') g_storageRoot.pop_back();
+    if (g_storageRoot.empty() || g_storageRoot.size() + g_userSidText.size() + 40 >= MAX_PATH) return false;
+    g_dir = g_storageRoot + L"\\" + g_userSidText;
+    // Path/identity setup only: no SID-directory creation or ancestor pinning
+    // in Wh_ModInit. Windhawk's API may create its own managed storage root.
+    // The SID directory is created/verified lazily by setup or a launch.
+    return true;
 }
 static bool ReadHandleBytes(HANDLE file, Bytes& out) {
     LARGE_INTEGER size{}, start{};
@@ -2234,6 +2234,10 @@ static bool WriteMuis(const std::wstring& dir, const Bytes& exe) {
 
 // Returns the path of a verified executable, or an empty string.
 static std::wstring PrepareExe() {
+    if (!EnsurePrivateDirectory(g_dir)) {
+        Wh_Log(L"[Taskmgr][SECURITY] Private SID storage unavailable; using system Task Manager");
+        return L"";
+    }
     Bytes exe;
     if (!ReadAll(g_dir + L"\\taskmgr.exe", exe)) {
         Wh_Log(L"[Taskmgr] Cached executable missing/unreadable, error=%lu", GetLastError());
@@ -2426,7 +2430,8 @@ static DWORD WINAPI DownloadThread(void*) {
             if (WaitForSingleObject(g_stop, 0) == WAIT_OBJECT_0) break;
             Wh_Log(L"[Taskmgr] Background resource setup attempt %u/2", attempt);
             try {
-                const bool fetched = Fetch(kExeUrl, g_dir + L"\\taskmgr.exe", kExeSha);
+                const bool fetched = EnsurePrivateDirectory(g_dir) &&
+                    Fetch(kExeUrl, g_dir + L"\\taskmgr.exe", kExeSha);
                 std::lock_guard<std::mutex> lock(g_readyLock);
                 g_readyAttempted = true;
                 g_readyPath = fetched ? PrepareExe() : L"";
@@ -2818,6 +2823,22 @@ static void InstallXpStyle() {
 }
 
 // ---- Localized Applications-page layout (classic process only) ----
+// Layout regression evidence: workflow run 48844399001, tested revision
+// 780e79714b1ea3e7c88d4ac5ea771a42f54b04e0 (before the tracking-allocation
+// ordering safeguard below; allocation-failure injection is not claimed).
+// https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48844399001
+// Server 2022/2025, normal and XP: actual Task Manager navigation and two live
+// layout checks passed per job. The live test narrowed a button deliberately,
+// verified the registered page subclass restored its width, and verified that
+// the row remained in bounds without overlaps after resizing the main window.
+// Native Italian Applications-dialog fixture: 27/27 checks per job, covering
+// full button-caption widths + padding, non-overlap, status text + padding,
+// both columns inside the viewport, and responsiveness at 96/144/192 font
+// scales. These are simulated font scales, not actual monitor-DPI transitions.
+// The fixture is NOT a separately localized full Task Manager session.
+// All four builds: zero reported warnings; no session crash/hang events.
+// Follow-up safeguard: tracking allocation precedes subclass installation so
+// exceptions cannot leave an installed callback untracked during mod unload.
 // Keep MUI bytes deterministic: measure controls at runtime, using their real
 // fonts, rather than embedding machine/DPI-dependent metrics in generated MUI.
 // https://learn.microsoft.com/windows/win32/controls/bcm-getidealsize
@@ -2982,9 +3003,13 @@ static HWND WINAPI CreateDialogParamW_Hook(HINSTANCE instance, LPCWSTR resource,
             if (g_layoutUnloading) return window;
             for (const auto& entry : {std::pair<HWND, bool>{GetAncestor(window, GA_ROOT), false},
                                        std::pair<HWND, bool>{window, true}}) {
-                if (entry.first && WindhawkUtils::SetWindowSubclassFromAnyThread(
+                if (!entry.first) continue;
+                // Allocate tracking before installing a callback: an allocation
+                // failure must not leave an untracked subclass during unload.
+                auto inserted = g_layoutWindows.emplace(entry.first, entry.second);
+                if (inserted.second && !WindhawkUtils::SetWindowSubclassFromAnyThread(
                         entry.first, TranslationLayoutSubclass, entry.second))
-                    g_layoutWindows[entry.first] = entry.second;
+                    g_layoutWindows.erase(inserted.first);
             }
         }
         FitApplicationsPage(window);
@@ -3114,6 +3139,9 @@ BOOL Wh_ModInit() {
         Wh_Log(L"[Taskmgr][INSTANCE] kind=%s pid=%lu path=%s",
                ours ? L"mod-classic" : L"non-mod-taskmgr", GetCurrentProcessId(), self);
         if (!ours) return FALSE;
+        // Validate existing storage before enabling any classic-interface hooks;
+        // this check opens/pins only, never creates a directory in this branch.
+        if (!PinDirectory(g_storageRoot, false) || !PinDirectory(g_dir, true)) return FALSE;
         InstallTranslationLayout();
         if (Wh_GetIntSetting(L"xpStyle")) InstallXpStyle();
         return TRUE;
@@ -3161,7 +3189,18 @@ void Wh_ModUninit() {
         CloseHandle(g_downloadThread);
     }
     if (g_stop) CloseHandle(g_stop);
+}// Standalone fixture boundary: emulate ONLY Windhawk's managed storage-path
+// API in an isolated temporary root. Real CI mod loads use the real API.
+size_t Wh_GetModStoragePath(wchar_t* out, size_t count) {
+    WCHAR temporary[MAX_PATH]{};
+    if (!GetTempPathW(ARRAYSIZE(temporary), temporary)) return 0;
+    std::wstring root = std::wstring(temporary) + L"WhTaskmgrStorageFixture-" + std::to_wstring(GetCurrentProcessId());
+    if (!CreateDirectoryW(root.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return 0;
+    if (root.size() >= count) return 0;
+    wcscpy_s(out, count, root.c_str());
+    return root.size();
 }
+
 #include <iostream>
 #include <cstdlib>
 // Windhawk services are not used by this resource/storage fixture. Abort if
