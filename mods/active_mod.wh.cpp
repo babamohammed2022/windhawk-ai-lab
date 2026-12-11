@@ -53,6 +53,7 @@ Windows 11 24H2 and Windows Server 2025.
 * The executable is downloaded from `msdl.microsoft.com` and cached in a
   private per-user folder under Local AppData. Language resources are generated
   locally. Download is automatic; there is no setting to disable it.
+  If private storage cannot be validated, Windows keeps its system Task Manager.
 * Launch hooks never download files. Missing or invalid resources use the
   system Task Manager. Failed preparation is cached per host process until
   mod reload or completion of background setup.
@@ -1892,6 +1893,10 @@ static bool BuildMui(const Bytes& exe, int lang, const char16_t* locale, uint16_
 // ---- end of portable code ----
 
 #define SYM L"https://msdl.microsoft.com/download/symbols/"
+// The pinned bytes are PE32+ / Machine 0x8664 (AMD64); SizeOfImage 0x48000
+// is not evidence of an x86 executable. Keep x86-64 architecture deliberately;
+// SysWOW64 CMD/PowerShell interception is not claimed. The external download
+// still requires maintainer acceptance; tests cannot grant that approval.
 static const wchar_t* kExeUrl = SYM L"taskmgr.exe/2775284348000/taskmgr.exe";
 static const char* kExeSha = "87f0ec6d295c69068bb1a226729438a7be1b21fc557b357181fb2820e9a3902f";
 
@@ -1902,8 +1907,40 @@ static DWORD g_hotkeyThreadId;
 
 // Security model: separate per-user local storage; never execute from shared
 // Windhawk mod storage. Existing objects are verified, never silently re-ACL'd.
-// Microsoft references: CreateFileW (share modes / OPEN_REPARSE_POINT),
-// GetSecurityInfo, Security Descriptor String Format, SHGetKnownFolderPath.
+// Microsoft references:
+// https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew
+// https://learn.microsoft.com/windows/win32/api/aclapi/nf-aclapi-getsecurityinfo
+// https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-string-format
+// https://learn.microsoft.com/windows/win32/api/shlobj_core/nf-shlobj_core-shgetknownfolderpath
+// Real-Windows regression evidence (runtime source unchanged by this comment):
+// https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48838394942
+// Tested runtime source: 80c43167627bfe81ffbdd35bcaa72a9c99359005.
+// Server 2022 20348.5870 and Server 2025 26100.33828, each normal + XP mode:
+// - Actual private EXE path + PID-owned visible window: 3 launch probes passed.
+// - Normal UI: 6 tab transitions + 3 open/close menu checks passed per OS.
+// - XP UI: 5 tab transitions + 3 open/close menu checks passed per OS; Services
+//   absent. This confirms XP hooks execute in the AMD64 classic process.
+// - Storage fixture: 19 checks passed per job (35 combined with resource tests).
+//   Existing unprotected directories, reparse points and hardlinked files were
+//   refused. Pinned files could not be overwritten/deleted. A real second local
+//   non-admin account could neither plant an adjacent DLL nor modify a private
+//   file; the temporary test account was removed afterwards.
+// - Resource fixture: 16 checks passed per job, using this source's actual
+//   storage/PrepareExe/PreparedLaunchPin code in an independent fixture directory.
+//   Tampered EXE, MUI and compatibility copy were rejected; original resources
+//   and the exact compatibility transform were accepted. EXE/MUI writes were
+//   blocked while launch pins were held. Fixture Windhawk service entry points
+//   abort if called; this is not a simulated successful injection test.
+// - All four mod compilations: zero reported warnings; no application crash/hang
+//   events were reported during the sessions. Full artifacts include screenshots,
+//   navigation.json, security-fixture.txt and resource-security-fixture.txt.
+// Limits: not a security audit against a malicious same-user process/admin;
+// does not assert UAC/cross-credential shell launches, localized UI in all ten
+// languages, reboot/unload behavior, network-profile support or long-term stress.
+// The simple caption matcher has separate 10-language fixture coverage.
+// An earlier test setup could not create its second user; run 48838394942 uses
+// NetUserAdd and its cross-user checks passed. Use this run's actual verdicts,
+// not the old lab workflow's green status (assertion failures are now enforced).
 struct PrivateHandle {
     HANDLE h = INVALID_HANDLE_VALUE;
     PrivateHandle() = default;
