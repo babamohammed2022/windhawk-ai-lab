@@ -740,6 +740,7 @@ def install_windhawk_standard() -> dict | None:
     le chiavi HKLM\SOFTWARE\Windhawk e la cartella dati come fa l'utente normale.
     La modalita' portatile invece lascia tutto a carico di chi la usa (noi), e l'engine
     avviato a mano come servizio non carica le mod."""
+    os.makedirs(os.path.dirname(WINDHAWK_INSTALLER_CACHE), exist_ok=True)
     setup = WINDHAWK_INSTALLER_CACHE
     if WINDHAWK_VERSION:
         # La cache del workflow e' la 1.7.3 e la chiave non dipende dalla versione: se
