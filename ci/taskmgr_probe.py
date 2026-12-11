@@ -45,6 +45,10 @@ def probe(step, results_dir, windows, screenshot):
               'ok': bool(own and matching_windows), 'skipped': False,
               'processes': found, 'classic_processes': own, 'classic_windows': matching_windows,
               'scope': 'Windows Server hosted runner; not a Win10 shortcut or UAC test'}
+    if step.get('navigate') and result['ok']:
+        from taskmgr_navigation import navigate
+        result['navigation'] = navigate(int(own[0]['ProcessId']), screenshot, results_dir)
+        result['ok'] = result['ok'] and result['navigation']['ok']
     if launch.poll() is not None:
         out, err = launch.communicate()
         result.update(launcher_exit=launch.returncode, launcher_stdout=out, launcher_stderr=err)

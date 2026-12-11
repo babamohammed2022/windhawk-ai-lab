@@ -10,7 +10,8 @@
   "actions": [
     {
       "type": "taskmgr_probe",
-      "method": "launchtm"
+      "method": "launchtm",
+      "navigate": true
     },
     {
       "type": "taskmgr_probe",

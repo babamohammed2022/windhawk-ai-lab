@@ -2456,12 +2456,39 @@ static void CALLBACK ResyncPage(HWND parent, UINT, UINT_PTR timer, DWORD) {
     SendMessageW_Original(parent, WM_NOTIFY, n.idFrom, (LPARAM)&n);
 }
 
+// Use the resource translation tables as the single source of tab captions.
+// No allocation or locale-dependent comparison is needed inside the hook.
+static bool IsServicesTabCaption(const wchar_t* text) noexcept {
+    if (!text || text == LPSTR_TEXTCALLBACKW) return false;
+    const auto matches = [text](const char16_t* caption) noexcept {
+        if (!caption) return false;
+        const wchar_t* current = text;
+        while (*current && *caption && *current == *caption) {
+            ++current;
+            ++caption;
+        }
+        return !*current && !*caption;
+    };
+    if (matches(u"Services")) return true;
+    for (const auto& entry : kTranslations) {
+        if (std::char_traits<char16_t>::length(entry.en) != 8 ||
+            std::char_traits<char16_t>::compare(entry.en, u"Services", 8) != 0) continue;
+        for (const auto* caption : entry.tr)
+            if (matches(caption)) return true;
+    }
+    for (const auto& entry : kExtraTranslations) {
+        if (std::char_traits<char16_t>::length(entry.en) != 8 ||
+            std::char_traits<char16_t>::compare(entry.en, u"Services", 8) != 0) continue;
+        for (const auto* caption : entry.tr)
+            if (matches(caption)) return true;
+    }
+    return false;
+}
+
 static LRESULT WINAPI SendMessageW_Hook(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == TCM_INSERTITEMW && lp) {
         const TCITEMW* item = (const TCITEMW*)lp;
-        if ((item->mask & TCIF_TEXT) && item->pszText &&
-            (!wcscmp(item->pszText, L"Services") || !wcscmp(item->pszText, L"Servizi") ||
-             !wcscmp(item->pszText, L"Servicios") || !wcscmp(item->pszText, L"Serviços"))) {
+        if ((item->mask & TCIF_TEXT) && IsServicesTabCaption(item->pszText)) {
             g_tabs = hwnd;
             g_hidden = (int)wp;
             return g_hidden;  // pretend it was inserted
