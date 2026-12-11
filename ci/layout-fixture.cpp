@@ -2927,9 +2927,17 @@ static void FitApplicationsPage(HWND page) {
     statusWidth += units.right;
     const int current = ListView_GetColumnWidth(list, 1);
     RECT listClient{};
-    if (statusWidth > current && GetClientRect(list, &listClient) && statusWidth < listClient.right / 2) {
-        ListView_SetColumnWidth(list, 1, statusWidth);
-        ListView_SetColumnWidth(list, 0, listClient.right - statusWidth);
+    if (GetClientRect(list, &listClient) && statusWidth < listClient.right / 2) {
+        if (statusWidth < current) statusWidth = current;
+        if (statusWidth < listClient.right) {
+            if (current != statusWidth) ListView_SetColumnWidth(list, 1, statusWidth);
+            // The page is initially created larger and then resized by Task
+            // Manager. Refit the name column even if Status already fits, or
+            // its cached initial width can push Status outside the viewport.
+            const int nameWidth = listClient.right - statusWidth;
+            if (ListView_GetColumnWidth(list, 0) != nameWidth)
+                ListView_SetColumnWidth(list, 0, nameWidth);
+        }
     }
 }
 
@@ -3183,7 +3191,7 @@ int main() {
  if (!applications) return 2;
  for (int dpi : {96, 144, 192}) {
   HWND root = CreateWindowExW(0, L"#32770", L"Italian Applications layout regression", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-    20,20, MulDiv(430,dpi,96), MulDiv(490,dpi,96), nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    20,20, MulDiv(430,dpi,96), MulDiv(340,dpi,96), nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
   const Bytes resource = MakeDialog(*applications, 0);
   HWND page = CreateDialogIndirectParamW(GetModuleHandleW(nullptr), reinterpret_cast<const DLGTEMPLATE*>(resource.data()), root, EmptyDialog, 0);
   if (!root || !page) return 3;
@@ -3204,6 +3212,7 @@ int main() {
     SetWindowPos(GetDlgItem(page,id),nullptr,MulDiv(160+80*n,dpi,96),client.bottom-MulDiv(35,dpi,96),MulDiv(78,dpi,96),MulDiv(22,dpi,96),SWP_NOZORDER);++n;
   }
   FitApplicationsPage(page);
+  SetWindowPos(root,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE);
   GetClientRect(page,&client);
   int previousRight = 0;
   for (int id : {0x41a,0x418,0x9c41}) {
@@ -3214,6 +3223,8 @@ int main() {
   }
   int textWidth=static_cast<int>(SendMessageW(list,LVM_GETSTRINGWIDTHW,0,reinterpret_cast<LPARAM>(L"In esecuzione")));
   CheckLayout("Italian status column includes text + padding",ListView_GetColumnWidth(list,1)>=textWidth+MulDiv(8,dpi,96));
+  RECT listBounds{}; GetClientRect(list,&listBounds);
+  CheckLayout("both list columns stay in viewport",ListView_GetColumnWidth(list,0)+ListView_GetColumnWidth(list,1)<=listBounds.right);
   CheckLayout("page remains responsive",!IsHungAppWindow(root));
   std::cout << "FONT_SCALE " << dpi << " root=" << root << " page=" << page << std::endl;
   // Allow the Python driver to capture the actual native controls at each scale.

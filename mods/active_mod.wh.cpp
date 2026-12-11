@@ -2927,9 +2927,17 @@ static void FitApplicationsPage(HWND page) {
     statusWidth += units.right;
     const int current = ListView_GetColumnWidth(list, 1);
     RECT listClient{};
-    if (statusWidth > current && GetClientRect(list, &listClient) && statusWidth < listClient.right / 2) {
-        ListView_SetColumnWidth(list, 1, statusWidth);
-        ListView_SetColumnWidth(list, 0, listClient.right - statusWidth);
+    if (GetClientRect(list, &listClient) && statusWidth < listClient.right / 2) {
+        if (statusWidth < current) statusWidth = current;
+        if (statusWidth < listClient.right) {
+            if (current != statusWidth) ListView_SetColumnWidth(list, 1, statusWidth);
+            // The page is initially created larger and then resized by Task
+            // Manager. Refit the name column even if Status already fits, or
+            // its cached initial width can push Status outside the viewport.
+            const int nameWidth = listClient.right - statusWidth;
+            if (ListView_GetColumnWidth(list, 0) != nameWidth)
+                ListView_SetColumnWidth(list, 0, nameWidth);
+        }
     }
 }
 

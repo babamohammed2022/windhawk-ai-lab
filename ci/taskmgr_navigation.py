@@ -74,6 +74,48 @@ def navigate(pid, screenshot, results_dir):
         after = GUIINFO(); after.cbSize = C.sizeof(after)
         closed = bool(u.GetGUIThreadInfo(thread, C.byref(after)) and not after.flags & 0x1C)
         steps.append({'action': 'Open/close ' + label, 'menu_opened': opened, 'menu_closed': closed, 'responsive': health(), 'ok': opened and closed and health()})
-    result = {'ok': count == (5 if os.environ.get('TASKMGR_XP_STYLE') == 'true' else 6) and len(steps) == count + 3 and all(x['ok'] for x in steps), 'pid': pid, 'tab_count': count, 'xp_style': os.environ.get('TASKMGR_XP_STYLE') == 'true', 'steps': steps, 'scope': 'Read-only normal/XP tab and three-menu keyboard smoke test; not full functionality, localization, UAC or stress certification'}
+    # Prove the live Task Manager's page subclass is active, not just a fixture:
+    # temporarily narrow one button, request reflow, then check real geometry.
+    live_layout = []
+    app_buttons = []
+    @callback
+    def find_app_button(h, _):
+        if u.GetDlgCtrlID(h) == 0x41A: app_buttons.append(h)
+        return True
+    u.EnumChildWindows(hwnd, find_app_button, 0)
+    u.GetParent.argtypes = [W.HWND]; u.GetParent.restype = W.HWND
+    u.GetDlgItem.argtypes = [W.HWND, C.c_int]; u.GetDlgItem.restype = W.HWND
+    u.SetWindowPos.argtypes = [W.HWND, W.HWND, C.c_int, C.c_int, C.c_int, C.c_int, W.UINT]
+    u.RegisterWindowMessageW.argtypes = [W.LPCWSTR]
+    u.MapWindowPoints.argtypes = [W.HWND, W.HWND, C.c_void_p, W.UINT]
+    if len(app_buttons) == 1:
+        button = app_buttons[0]; page = u.GetParent(button)
+        before = W.RECT(); u.GetWindowRect(button, C.byref(before))
+        u.SetWindowPos(button, None, 0, 0, 20, before.bottom-before.top, 0x16)
+        message = u.RegisterWindowMessageW('Windhawk_TaskmgrTranslationLayout_v1')
+        u.SendMessageW(page, message, 0, 0)
+        time.sleep(.3)
+        after = W.RECT(); u.GetWindowRect(button, C.byref(after))
+        restored = after.right-after.left >= before.right-before.left and after.right-after.left > 20
+        live_layout.append({'action': 'Live subclass restores a deliberately narrowed button', 'ok': restored})
+        original = W.RECT(); u.GetWindowRect(hwnd, C.byref(original))
+        u.SetWindowPos(hwnd, None, 0, 0, original.right-original.left+80, original.bottom-original.top, 0x16)
+        time.sleep(.4)
+        u.SendMessageW(page, message, 0, 0)
+        page_rect = W.RECT(); u.GetClientRect(page, C.byref(page_rect))
+        previous_right = 0; geometry_ok = True
+        for control_id in (0x41A, 0x418, 0x9C41):
+            control = u.GetDlgItem(page, control_id)
+            rect = W.RECT(); u.GetWindowRect(control, C.byref(rect))
+            u.MapWindowPoints(None, page, C.byref(rect), 2)
+            geometry_ok = geometry_ok and bool(control) and rect.left >= previous_right and rect.right <= page_rect.right
+            previous_right = rect.right
+        live_layout.append({'action': 'Live resized button row stays inside page without overlap', 'ok': geometry_ok})
+        u.SetWindowPos(hwnd, None, 0, 0, original.right-original.left, original.bottom-original.top, 0x16)
+        time.sleep(.4)
+        screenshot(os.path.join(results_dir, 'live-layout-restored.png'))
+    else:
+        live_layout.append({'action': 'Find Applications controls for live layout test', 'ok': False, 'count': len(app_buttons)})
+    result = {'ok': count == (5 if os.environ.get('TASKMGR_XP_STYLE') == 'true' else 6) and len(steps) == count + 3 and all(x['ok'] for x in steps) and all(x['ok'] for x in live_layout), 'live_layout': live_layout, 'pid': pid, 'tab_count': count, 'xp_style': os.environ.get('TASKMGR_XP_STYLE') == 'true', 'steps': steps, 'scope': 'Read-only normal/XP tab and three-menu keyboard smoke test; not full functionality, localization, UAC or stress certification'}
     with open(os.path.join(results_dir, 'navigation.json'), 'w', encoding='utf-8') as f: json.dump(result, f, indent=2)
     return result
