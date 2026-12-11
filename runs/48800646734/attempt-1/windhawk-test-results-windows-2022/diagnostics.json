@@ -1,0 +1,118 @@
+{
+  "explorer_pids": [
+    2512
+  ],
+  "visible_windows": [
+    {
+      "class": "#32770",
+      "pid": 2948,
+      "rect": [
+        10,
+        10,
+        422,
+        470
+      ],
+      "title": "Windows Task Manager"
+    },
+    {
+      "class": "Shell_TrayWnd",
+      "pid": 2512,
+      "rect": [
+        0,
+        728,
+        1024,
+        768
+      ],
+      "title": ""
+    },
+    {
+      "class": "ConsoleWindowClass",
+      "pid": 6212,
+      "rect": [
+        31,
+        52,
+        1024,
+        571
+      ],
+      "title": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2512,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "EdgeUiInputTopWndClass",
+      "pid": 2512,
+      "rect": [
+        15,
+        0,
+        1024,
+        4
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2512,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2512,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "Windows.UI.Core.CoreWindow",
+      "pid": 6428,
+      "rect": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "title": "Windows Shell Experience Host"
+    },
+    {
+      "class": "Windows.UI.Core.CoreWindow",
+      "pid": 1036,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Windows Input Experience"
+    },
+    {
+      "class": "Progman",
+      "pid": 2512,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Program Manager"
+    }
+  ],
+  "windhawk_processes": "\"windhawk.exe\",\"6160\",\"Services\",\"0\",\"9,272 K\"\n\"windhawk.exe\",\"2192\",\"Console\",\"2\",\"10,104 K\"\n"
+}

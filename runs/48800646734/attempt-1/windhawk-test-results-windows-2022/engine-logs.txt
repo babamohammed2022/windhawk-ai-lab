@@ -1,0 +1,9 @@
+[DBGCAPTURE] Listening for OutputDebugString / Wh_Log...
+[DBGCAPTURE] self-pid=3184 session=2
+[DBGCAPTURE] self-test done
+
+
+===== after unload =====
+[DBGCAPTURE] Listening for OutputDebugString / Wh_Log...
+[DBGCAPTURE] self-pid=3184 session=2
+[DBGCAPTURE] self-test done
