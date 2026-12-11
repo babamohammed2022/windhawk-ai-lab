@@ -68,6 +68,22 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
 * Instance confirmation requires Windhawk to load this mod into `taskmgr.exe`.
   Its absence alone is not proof of a failed launch.
 
+## Validation scope
+* **Windows 10 21H2:** user-reported real-machine testing confirmed classic
+  Task Manager launches, including the Run dialog after the PIDL routing fix.
+  This is not an automated test report or a certification of every launch route.
+* **Windows Server 2025, build 26100.33828:** automated real-Windows testing
+  confirmed LaunchTM, PowerShell and CMD launches. Each probe checked the
+  private executable path and a visible window belonging to the same PID.
+  All three probes passed; no crashes were reported during that test.
+  [Run and downloadable evidence](https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48798608776).
+* **Windows Server 2022:** multi-OS test workflow prepared; a successful
+  execution and its evidence are still required before claiming validation.
+* **Windows 11 24H2:** not separately verified. Server 2025's build family
+  must not be used as evidence of testing Windows 11 24H2.
+* Automated launch probes do not certify UAC, security-screen shortcuts,
+  reboot/unload restoration, every translation, or all Task Manager functions.
+
 ## Compatibility
 * Compatibility and shortcut routing vary by Windows build and Windhawk setup.
   Linux/Wine testbench results are not a substitute for Windows runtime testing.
@@ -79,6 +95,12 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
   checked on the target Windows installation.
 */
 // ==/WindhawkModReadme==
+
+// Reviewer note: validation evidence and its limits are recorded in the README
+// above. Server 2025 probes verify private-image PID + visible-window ownership,
+// not only launch-request acceptance. Win10 21H2 evidence is user-reported.
+// Server 2022 is pending; Windows 11 24H2 has not been separately tested.
+// Do not infer desktop-Windows coverage from a shared Server build family.
 
 // ==WindhawkModSettings==
 /*

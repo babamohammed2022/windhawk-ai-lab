@@ -2,15 +2,12 @@ name: Windhawk AI Testbench
 
 on:
   push:
-    branches: [ main ]
-    paths:
-      - 'mods/**'
-      - 'ci/**'
-      - '.github/workflows/**'
+    branches: [main]
+    paths: ['mods/**', 'ci/**', '.github/workflows/**']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: windhawk-lab-${{ github.ref }}
@@ -18,47 +15,87 @@ concurrency:
 
 jobs:
   test-mod:
-    name: Compile, Inject & Screenshot on Windows (Build 26100)
-    runs-on: windows-2025
-    timeout-minutes: 12
-
+    name: Task Manager / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Cache Windhawk Offline Installer
         uses: actions/cache@v4
         with:
           path: C:\WindhawkCache
           key: windhawk-offline-installer-v1
-
       - name: Run Windhawk AI Testbench
         shell: pwsh
-        run: |
-          python ci/run_windhawk_lab.py
-
-      - name: Upload Screenshots & Logs as Workflow Artifact
+        run: python ci/run_windhawk_lab.py
+      - name: Upload OS-specific evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: windhawk-test-results
+          name: windhawk-test-results-${{ matrix.os }}
           path: results/latest/*
-          retention-days: 14
+          if-no-files-found: warn
+          retention-days: 30
 
-      - name: Publish Latest Results to ci-results Branch (Readable by AI via URL)
-        if: always()
-        shell: pwsh
+  publish-results:
+    name: Publish separate results and screenshots
+    needs: test-mod
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download both result sets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: windhawk-test-results-*
+          path: evidence
+      - name: Publish run-scoped evidence to ci-results
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_SHA: ${{ github.sha }}
+        shell: bash
         run: |
-          $work = Join-Path $env:RUNNER_TEMP "ci-results-pub"
-          New-Item -ItemType Directory -Force -Path "$work\latest" | Out-Null
-          Copy-Item -Path "results\latest\*" -Destination "$work\latest\" -Force
+          set -euo pipefail
+          git config --global credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          remote="https://github.com/$REPOSITORY.git"
+          if git ls-remote --exit-code --heads "$remote" ci-results >/dev/null; then
+            git clone --depth 1 --branch ci-results "$remote" publication
+          else
+            mkdir publication
+            git -C publication init -b ci-results
+            git -C publication remote add origin "$remote"
+          fi
+          dest="runs/$RUN_ID/attempt-$RUN_ATTEMPT"
+          mkdir -p "publication/$dest"
+          cp -R evidence/. "publication/$dest/"
+          cat > "publication/$dest/README.md" <<EOF
+          # Task Manager Restorer: multi-OS test evidence
+          Source commit: $SOURCE_SHA
+          Workflow: https://github.com/$REPOSITORY/actions/runs/$RUN_ID
 
-          Push-Location $work
-          git init -b ci-results
-          git config user.name "windhawk-ai-lab[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          Each directory contains independent results for its named runner.
+          Consult report.md and verdict.txt before interpreting a screenshot as a pass.
+          Screenshots show a launch observation, not full compatibility certification.
+
+          ## Windows Server 2022
+          [Report](windhawk-test-results-windows-2022/report.md)
+          ![Server 2022 LaunchTM](windhawk-test-results-windows-2022/taskmgr-launchtm.png)
+
+          ## Windows Server 2025
+          [Report](windhawk-test-results-windows-2025/report.md)
+          ![Server 2025 LaunchTM](windhawk-test-results-windows-2025/taskmgr-launchtm.png)
+          EOF
+          cd publication
+          git config user.name 'windhawk-ai-lab[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git commit -m "Test results for commit ${{ github.sha }}"
-          $remote = "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          git push --force $remote ci-results:ci-results
-          Pop-Location
+          git diff --cached --quiet || git commit -m "Publish multi-OS evidence for run $RUN_ID attempt $RUN_ATTEMPT"
+          git push origin HEAD:ci-results
