@@ -1,0 +1,72 @@
+{
+  "ok": true,
+  "pid": 8032,
+  "tab_count": 6,
+  "xp_style": false,
+  "steps": [
+    {
+      "action": "Ctrl+Tab",
+      "expected": 1,
+      "selected": 1,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Ctrl+Tab",
+      "expected": 2,
+      "selected": 2,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Ctrl+Tab",
+      "expected": 3,
+      "selected": 3,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Ctrl+Tab",
+      "expected": 4,
+      "selected": 4,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Ctrl+Tab",
+      "expected": 5,
+      "selected": 5,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Ctrl+Tab",
+      "expected": 0,
+      "selected": 0,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Open/close File",
+      "menu_opened": true,
+      "menu_closed": true,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Open/close Options",
+      "menu_opened": true,
+      "menu_closed": true,
+      "responsive": true,
+      "ok": true
+    },
+    {
+      "action": "Open/close View",
+      "menu_opened": true,
+      "menu_closed": true,
+      "responsive": true,
+      "ok": true
+    }
+  ],
+  "scope": "Read-only normal/XP tab and three-menu keyboard smoke test; not full functionality, localization, UAC or stress certification"
+}

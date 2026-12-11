@@ -1,0 +1,129 @@
+{
+  "explorer_pids": [
+    6648
+  ],
+  "visible_windows": [
+    {
+      "class": "#32770",
+      "pid": 696,
+      "rect": [
+        10,
+        10,
+        422,
+        470
+      ],
+      "title": "Windows Task Manager"
+    },
+    {
+      "class": "Shell_TrayWnd",
+      "pid": 6648,
+      "rect": [
+        0,
+        728,
+        1024,
+        768
+      ],
+      "title": ""
+    },
+    {
+      "class": "ConsoleWindowClass",
+      "pid": 8184,
+      "rect": [
+        31,
+        78,
+        1024,
+        597
+      ],
+      "title": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 6648,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "EdgeUiInputTopWndClass",
+      "pid": 6648,
+      "rect": [
+        15,
+        0,
+        1024,
+        4
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 6648,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 6648,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "#32770",
+      "pid": 6124,
+      "rect": [
+        311,
+        319,
+        731,
+        511
+      ],
+      "title": "System Properties"
+    },
+    {
+      "class": "Windows.UI.Core.CoreWindow",
+      "pid": 6636,
+      "rect": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "title": "Windows Shell Experience Host"
+    },
+    {
+      "class": "Windows.UI.Core.CoreWindow",
+      "pid": 6576,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Windows Input Experience"
+    },
+    {
+      "class": "Progman",
+      "pid": 6648,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Program Manager"
+    }
+  ],
+  "windhawk_processes": "\"windhawk.exe\",\"4540\",\"Services\",\"0\",\"9,240 K\"\n\"windhawk.exe\",\"2016\",\"Console\",\"2\",\"10,108 K\"\n"
+}
