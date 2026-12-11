@@ -2818,6 +2818,22 @@ static void InstallXpStyle() {
 }
 
 // ---- Localized Applications-page layout (classic process only) ----
+// Layout regression evidence: workflow run 48844399001, tested revision
+// 780e79714b1ea3e7c88d4ac5ea771a42f54b04e0 (before the tracking-allocation
+// ordering safeguard below; allocation-failure injection is not claimed).
+// https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48844399001
+// Server 2022/2025, normal and XP: actual Task Manager navigation and two live
+// layout checks passed per job. The live test narrowed a button deliberately,
+// verified the registered page subclass restored its width, and verified that
+// the row remained in bounds without overlaps after resizing the main window.
+// Native Italian Applications-dialog fixture: 27/27 checks per job, covering
+// full button-caption widths + padding, non-overlap, status text + padding,
+// both columns inside the viewport, and responsiveness at 96/144/192 font
+// scales. These are simulated font scales, not actual monitor-DPI transitions.
+// The fixture is NOT a separately localized full Task Manager session.
+// All four builds: zero reported warnings; no session crash/hang events.
+// Follow-up safeguard: tracking allocation precedes subclass installation so
+// exceptions cannot leave an installed callback untracked during mod unload.
 // Keep MUI bytes deterministic: measure controls at runtime, using their real
 // fonts, rather than embedding machine/DPI-dependent metrics in generated MUI.
 // https://learn.microsoft.com/windows/win32/controls/bcm-getidealsize
@@ -2982,9 +2998,13 @@ static HWND WINAPI CreateDialogParamW_Hook(HINSTANCE instance, LPCWSTR resource,
             if (g_layoutUnloading) return window;
             for (const auto& entry : {std::pair<HWND, bool>{GetAncestor(window, GA_ROOT), false},
                                        std::pair<HWND, bool>{window, true}}) {
-                if (entry.first && WindhawkUtils::SetWindowSubclassFromAnyThread(
+                if (!entry.first) continue;
+                // Allocate tracking before installing a callback: an allocation
+                // failure must not leave an untracked subclass during unload.
+                auto inserted = g_layoutWindows.emplace(entry.first, entry.second);
+                if (inserted.second && !WindhawkUtils::SetWindowSubclassFromAnyThread(
                         entry.first, TranslationLayoutSubclass, entry.second))
-                    g_layoutWindows[entry.first] = entry.second;
+                    g_layoutWindows.erase(inserted.first);
             }
         }
         FitApplicationsPage(window);
