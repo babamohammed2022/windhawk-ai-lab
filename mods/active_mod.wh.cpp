@@ -103,6 +103,26 @@ Enable Windhawk logging to inspect resource preparation and Task Manager launche
 // The Italian screenshot is Windows 10 21H2, not Windows 11 24H2.
 // Do not infer desktop-Windows coverage from a shared Server build family.
 
+// Real-Windows navigation smoke test (runtime source: 4a1ab004d47d4136b2246ffaee56d7f5cfcb7809).
+// Evidence: https://github.com/babamohammed2022/windhawk-ai-lab/actions/runs/48816360290
+// Server 2022 10.0.20348.5870 and Server 2025 10.0.26100.33828, x64, English,
+// xpStyle=false, hotkeyEnabled=false. On EACH OS, the private Task Manager
+// executable and its PID-owned visible window were verified before navigation.
+// Keyboard Ctrl+Tab traversed all six tabs (Applications, Processes, Services,
+// Performance, Networking, Users) and returned to the initial tab. Expected
+// selection indexes matched at each step; the window remained responsive.
+// File, Options and View menus each opened and closed; GUI-thread menu flags
+// confirmed both states. Result: 9/9 navigation checks passed on each OS.
+// No application crash/hang events (1000/1001/1002) were detected during these
+// sessions; both builds reported zero compiler warnings. Screenshots and
+// navigation.json are stored with the run artifacts and in ci-results under
+// runs/48816360290/attempt-1/windhawk-test-results-windows-{2022,2025}/.
+// Limits: short read-only smoke test, not an exhaustive error/stability test.
+// No process termination, service changes, UAC, XP-style UI, localized UI,
+// context-menu actions, reboot/unload restoration or stress tests were asserted.
+// The Services-caption fix has separate fixture coverage for all 10 languages;
+// it was compiled here, but xpStyle=false means this run does NOT exercise it.
+
 // ==WindhawkModSettings==
 /*
 - hotkeyEnabled: true
