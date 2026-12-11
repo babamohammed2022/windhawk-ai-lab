@@ -1,42 +1,24 @@
 {
   "modFile": "mods/active_mod.wh.cpp",
   "restartExplorerOnLoad": false,
-  "warmupSeconds": 20,
+  "warmupSeconds": 30,
   "openTestWindows": false,
   "settings": {
-    "debugLog": true,
-    "panelColor": "0096BB"
+    "hotkeyEnabled": false,
+    "xpStyle": false
   },
   "actions": [
     {
-      "type": "screenshot",
-      "name": "01-shell-desktop.png"
+      "type": "taskmgr_probe",
+      "method": "launchtm"
     },
     {
-      "type": "assert",
-      "name": "taskbar-present",
-      "expect": "present",
-      "family": "taskbar"
+      "type": "taskmgr_probe",
+      "method": "powershell"
     },
     {
-      "type": "assert",
-      "name": "start-menu-window-created",
-      "expect": "present",
-      "classes": [
-        "Win81_Update3_StartMenu_WndClass",
-        "Wh81U3StartMenuFlyout"
-      ],
-      "visibility": "any"
-    },
-    {
-      "type": "assert",
-      "name": "charms-bar-rail-created",
-      "expect": "present",
-      "classes": [
-        "Win8CharmsMod8102",
-        "WhCharmsBarPortRail"
-      ],
-      "visibility": "any"
+      "type": "taskmgr_probe",
+      "method": "cmd"
     }
   ]
 }

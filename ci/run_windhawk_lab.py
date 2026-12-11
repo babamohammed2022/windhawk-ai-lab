@@ -1501,6 +1501,13 @@ def run_scenario(actions: list[dict], screen_w: int, screen_h: int,
     results = []
     for index, step in enumerate(actions):
         kind = step.get("type", "")
+        if kind == "taskmgr_probe":
+            from taskmgr_probe import probe
+            result = probe(step, RESULTS_DIR, enum_all_windows, take_screenshot)
+            result["step"] = index
+            results.append(result)
+            screenshots_taken.append("taskmgr-" + step.get("method", "powershell") + ".png")
+            continue
         if kind == "assert":
             expect = step.get("expect", "present")
             classes = step.get("classes")
