@@ -15,12 +15,15 @@ concurrency:
 
 jobs:
   test-mod:
-    name: Task Manager / ${{ matrix.os }}
+    name: Task Manager / ${{ matrix.os }} / XP=${{ matrix.xp }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
+        xp: [false, true]
     runs-on: ${{ matrix.os }}
+    env:
+      TASKMGR_XP_STYLE: ${{ matrix.xp }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -31,12 +34,14 @@ jobs:
           key: windhawk-offline-installer-v1
       - name: Run Windhawk AI Testbench
         shell: pwsh
-        run: python ci/run_windhawk_lab.py
+        run: |
+          python -c "import json,os; p='mods/scenario.json'; d=json.load(open(p)); d['settings']['xpStyle']=os.environ['TASKMGR_XP_STYLE']=='true'; json.dump(d,open(p,'w'))"
+          python ci/run_windhawk_lab.py
       - name: Upload OS-specific evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: windhawk-test-results-${{ matrix.os }}
+          name: windhawk-test-results-${{ matrix.os }}-xp-${{ matrix.xp }}
           path: results/latest/*
           if-no-files-found: warn
           retention-days: 30
@@ -85,13 +90,15 @@ jobs:
           Consult report.md and verdict.txt before interpreting a screenshot as a pass.
           Screenshots show a launch observation, not full compatibility certification.
 
+          XP-style results are in the corresponding xp-true directories.
+
           ## Windows Server 2022
-          [Report](windhawk-test-results-windows-2022/report.md)
-          ![Server 2022 LaunchTM](windhawk-test-results-windows-2022/taskmgr-launchtm.png)
+          [Report](windhawk-test-results-windows-2022-xp-false/report.md)
+          ![Server 2022 LaunchTM](windhawk-test-results-windows-2022-xp-false/taskmgr-launchtm.png)
 
           ## Windows Server 2025
-          [Report](windhawk-test-results-windows-2025/report.md)
-          ![Server 2025 LaunchTM](windhawk-test-results-windows-2025/taskmgr-launchtm.png)
+          [Report](windhawk-test-results-windows-2025-xp-false/report.md)
+          ![Server 2025 LaunchTM](windhawk-test-results-windows-2025-xp-false/taskmgr-launchtm.png)
           EOF
           cd publication
           git config user.name 'windhawk-ai-lab[bot]'

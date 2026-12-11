@@ -74,6 +74,6 @@ def navigate(pid, screenshot, results_dir):
         after = GUIINFO(); after.cbSize = C.sizeof(after)
         closed = bool(u.GetGUIThreadInfo(thread, C.byref(after)) and not after.flags & 0x1C)
         steps.append({'action': 'Open/close ' + label, 'menu_opened': opened, 'menu_closed': closed, 'responsive': health(), 'ok': opened and closed and health()})
-    result = {'ok': count == 6 and len(steps) == 9 and all(x['ok'] for x in steps), 'pid': pid, 'tab_count': count, 'steps': steps, 'scope': 'Read-only six-tab and three-menu keyboard smoke test; not full functionality, localization, XP-style, UAC or stress certification'}
+    result = {'ok': count == (5 if os.environ.get('TASKMGR_XP_STYLE') == 'true' else 6) and len(steps) == count + 3 and all(x['ok'] for x in steps), 'pid': pid, 'tab_count': count, 'xp_style': os.environ.get('TASKMGR_XP_STYLE') == 'true', 'steps': steps, 'scope': 'Read-only six-tab and three-menu keyboard smoke test; not full functionality, localization, XP-style, UAC or stress certification'}
     with open(os.path.join(results_dir, 'navigation.json'), 'w', encoding='utf-8') as f: json.dump(result, f, indent=2)
     return result
