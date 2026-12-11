@@ -1,0 +1,129 @@
+{
+  "explorer_pids": [
+    3600
+  ],
+  "visible_windows": [
+    {
+      "class": "#32770",
+      "pid": 6936,
+      "rect": [
+        10,
+        10,
+        422,
+        470
+      ],
+      "title": "Windows Task Manager"
+    },
+    {
+      "class": "Shell_TrayWnd",
+      "pid": 3600,
+      "rect": [
+        0,
+        720,
+        1024,
+        768
+      ],
+      "title": ""
+    },
+    {
+      "class": "PseudoConsoleWindow",
+      "pid": 1364,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "CASCADIA_HOSTING_WINDOW_CLASS",
+      "pid": 2040,
+      "rect": [
+        18,
+        26,
+        1062,
+        661
+      ],
+      "title": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 3600,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "EdgeUiInputTopWndClass",
+      "pid": 3600,
+      "rect": [
+        15,
+        0,
+        1024,
+        4
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 3600,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 3600,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 3600,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 3600,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "Progman",
+      "pid": 3600,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Program Manager"
+    }
+  ],
+  "windhawk_processes": "\"windhawk.exe\",\"8876\",\"Services\",\"0\",\"11,804 K\"\n\"windhawk.exe\",\"5156\",\"Console\",\"2\",\"12,768 K\"\n"
+}

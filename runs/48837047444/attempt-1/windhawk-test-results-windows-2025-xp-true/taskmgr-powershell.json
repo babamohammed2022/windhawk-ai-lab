@@ -1,0 +1,37 @@
+{
+  "name": "taskmgr-powershell",
+  "expect": "mod executable running with a visible window",
+  "ok": true,
+  "skipped": false,
+  "processes": [
+    {
+      "ProcessId": 7648,
+      "ParentProcessId": 8464,
+      "ExecutablePath": "C:\\Users\\runneradmin\\AppData\\Local\\Windhawk-Taskmgr-Restorer\\taskmgr.exe"
+    }
+  ],
+  "classic_processes": [
+    {
+      "ProcessId": 7648,
+      "ParentProcessId": 8464,
+      "ExecutablePath": "C:\\Users\\runneradmin\\AppData\\Local\\Windhawk-Taskmgr-Restorer\\taskmgr.exe"
+    }
+  ],
+  "classic_windows": [
+    {
+      "class": "#32770",
+      "pid": 7648,
+      "rect": [
+        10,
+        10,
+        422,
+        470
+      ],
+      "title": "Windows Task Manager"
+    }
+  ],
+  "scope": "Windows Server hosted runner; not a Win10 shortcut or UAC test",
+  "launcher_exit": 0,
+  "launcher_stdout": "",
+  "launcher_stderr": ""
+}

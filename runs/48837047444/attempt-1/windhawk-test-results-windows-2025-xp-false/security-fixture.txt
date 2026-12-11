@@ -1,0 +1,16 @@
+PASS private storage initialized
+PASS private storage reusable
+PASS precreated unprotected directory refused
+PASS reparse fixture created
+PASS directory reparse point refused
+PASS protected file written
+PASS protected identical file reused
+PASS verified file pinned
+PASS write denied while pinned
+PASS delete denied while pinned
+PASS pinned-handle bytes correct
+PASS hardlink fixture created
+PASS multiple-link file refused
+PASS multiple-link file not overwritten
+FAIL second non-admin test account created
+TOTAL 14 passed, 1 failed
