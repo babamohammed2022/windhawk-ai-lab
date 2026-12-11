@@ -2,6 +2,7 @@
 #include <shlobj.h>
 #include <aclapi.h>
 #include <sddl.h>
+#include <lm.h>
 #include <string>
 #include <vector>
 #include <mutex>
@@ -210,9 +211,19 @@ int main() {
     DeleteFileW(hard.c_str());
     // A real second local account verifies the DACL, not just its printed text.
     wchar_t account[64]; swprintf(account, 64, L"WhSec%lu", GetCurrentProcessId());
-    const wchar_t* password = L"WhLab!7392-xA7z9pQ";
-    std::wstring add = L"net user " + std::wstring(account) + L" " + password + L" /add >nul 2>&1";
-    bool added = _wsystem(add.c_str()) == 0;
+    GUID random{};
+    if (FAILED(CoCreateGuid(&random))) return 2;
+    wchar_t password[64];
+    swprintf(password, 64, L"Wh!%08lx-%04x-%04x-qA7", random.Data1, random.Data2, random.Data3);
+    USER_INFO_1 user{};
+    user.usri1_name = account;
+    user.usri1_password = password;
+    user.usri1_priv = USER_PRIV_USER;
+    user.usri1_flags = UF_SCRIPT | UF_DONT_EXPIRE_PASSWD;
+    DWORD parameter = 0;
+    NET_API_STATUS status = NetUserAdd(nullptr, 1, reinterpret_cast<LPBYTE>(&user), &parameter);
+    bool added = status == NERR_Success;
+    if (!added) std::cout << "NetUserAdd status=" << status << " parameter=" << parameter << std::endl;
     Check("second non-admin test account created", added);
     if (added) {
       {
@@ -233,8 +244,7 @@ int main() {
           if (overwrite != INVALID_HANDLE_VALUE) CloseHandle(overwrite);
         } else Check("second-user impersonation", false);
       }
-      std::wstring remove = L"net user " + std::wstring(account) + L" /delete >nul 2>&1";
-      Check("temporary account removed", _wsystem(remove.c_str()) == 0);
+      Check("temporary account removed", NetUserDel(nullptr, account) == NERR_Success);
     }
     DeleteFileW(file.c_str());
     std::cout << "TOTAL " << passed << " passed, " << failed << " failed" << std::endl;

@@ -37,6 +37,11 @@ jobs:
         run: |
           python -c "import json,os; p='mods/scenario.json'; d=json.load(open(p)); d['settings']['xpStyle']=os.environ['TASKMGR_XP_STYLE']=='true'; json.dump(d,open(p,'w'))"
           python ci/run_windhawk_lab.py
+      - name: Enforce assertion verdict (workflow success is not sufficient)
+        if: always()
+        shell: pwsh
+        run: |
+          python -c "import pathlib; p=pathlib.Path('results/latest/report.md'); assert p.exists() and 'PASS (3 assertions, 0 crashes)' in p.read_text(encoding='utf-8'), 'Missing or failed runtime assertions'"
       - name: Upload OS-specific evidence
         if: always()
         uses: actions/upload-artifact@v4
