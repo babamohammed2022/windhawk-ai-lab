@@ -1,0 +1,155 @@
+[pid=6504 tid=8116] wrp81: seq phase=tls_attach pid=6504 tid=8116 status=begin flush=1
+[pid=6504 tid=8116] tls: FailObsoleteShellAPIs atom present
+[pid=6504 tid=8116] wrp81: seq phase=tls_attach pid=6504 tid=8116 status=atom_ok flush=1
+[pid=6504 tid=8116] wrp81: seq phase=hooks_install pid=6504 tid=8116 status=begin flush=1
+[pid=6504 tid=8116] iat: host=00007ff6a03c0000 base=0x00007ff6a03c0000
+[pid=6504 tid=8116] wrp81: veh twinui-crash installed
+[pid=6504 tid=8116] wrp81: uef crash-capture installed
+[pid=6504 tid=8116] wrp81: LdrRegisterDllNotification status=0x00000000
+[pid=6504 tid=8116] wrp81: preload-probe module=shell32.dll found=1
+[pid=6504 tid=8116] iat: USER32.dll!RegisterShellHookWindow old=00007ff8a92a76c0 new=00007ff875db44f0 writeback=ok
+[pid=6504 tid=8116] wrp81: module-probe module=shell32.dll api=RegisterShellHookWindow status=hooked
+[pid=6504 tid=8116] iat: USER32.dll!DeregisterShellHookWindow old=00007ff8a92a9600 new=00007ff875db1a10 writeback=ok
+[pid=6504 tid=8116] wrp81: module-probe module=shell32.dll api=DeregisterShellHookWindow status=hooked
+[pid=6504 tid=8116] iat: USER32.dll!SetTaskmanWindow old=00007ff8a92aaba0 new=00007ff875db4380 writeback=ok
+[pid=6504 tid=8116] wrp81: module-probe module=shell32.dll api=SetTaskmanWindow status=hooked
+[pid=6504 tid=8116] iat: USER32.dll!SetShellWindow old=00007ff8a92ab720 new=00007ff875db1900 writeback=ok
+[pid=6504 tid=8116] wrp81: module-probe module=shell32.dll api=SetShellWindow status=hooked
+[pid=6504 tid=8116] wrp81: module-probe module=shell32.dll api=ChangeWindowMessageFilter status=slot-not-found
+[pid=6504 tid=8116] iat: api-ms-win-core-libraryloader-l1-2-0.dll!GetProcAddress old=00007ff8a8074dc0 new=00007ff875db5100 writeback=ok
+[pid=6504 tid=8116] wrp81: module-probe module=shell32.dll api=GetProcAddress status=hooked
+[pid=6504 tid=8116] wrp81: preload-probe module=explorerframe.dll found=0
+[pid=6504 tid=8116] wrp81: preload-probe module=windows.immersiveshell.serviceprovider.dll found=0
+[pid=6504 tid=8116] iat: api-ms-win-core-com-l1-1-1.dll!CoCreateInstance old=00007ff8a8dcaa70 new=00007ff875dc9660 writeback=ok
+[pid=6504 tid=8116] iat: d3d11.dll!D3D11CreateDevice old=00007ff8a3cc3ab0 new=00007ff875db1450 writeback=ok
+[pid=6504 tid=8116] iat: D3D11CreateDevice hooked
+[pid=6504 tid=8116] iat: dcomp.dll#1017 old=00007ff8a476cf00 writeback=ok
+[pid=6504 tid=8116] iat: dcomp.dll#1017 patched drifted=00007ff8a476cf00 createDevice=00007ff8a4742860
+[pid=6504 tid=8116] iat: dcomp.dll#1017 hooked
+[pid=6504 tid=8116] iat: api-ms-win-core-winrt-l1-1-0.dll!RoGetActivationFactory old=00007ff8a8df2cc0 new=00007ff875dc9d90 writeback=ok
+[pid=6504 tid=8116] iat: api-ms-win-core-com-l1-1-1.dll!RoGetAgileReference old=00007ff8a8db0550 new=00007ff875dc9cc0 writeback=ok
+[pid=6504 tid=8116] iat: SHCoCreateInstance slot not found
+[pid=6504 tid=8116] iat: SHELL32.dll#200 old=00007ff8a98e7c00 writeback=ok
+[pid=6504 tid=8116] wrp81: ordinal-probe install shell32.dll#200 iat=0x00007FF6A0548930 real=0x00007FF8A98E7C00 real_mod=SHELL32.dll real_rva=0xB7C00 ok=1
+[pid=6504 tid=8116] iat: SHELL32.dll#254 old=00007ff8a9a7fa30 writeback=ok
+[pid=6504 tid=8116] wrp81: ordinal-probe install shell32.dll#254 iat=0x00007FF6A05487E8 real=0x00007FF8A9A7FA30 real_mod=SHELL32.dll real_rva=0x24FA30 ok=1
+[pid=6504 tid=8116] iat: SHELL32.dll#54 old=00007ff8a9a7fab0 writeback=ok
+[pid=6504 tid=8116] wrp81: ordinal-probe install shell32.dll#54 iat=0x00007FF6A05487F0 real=0x00007FF8A9A7FAB0 real_mod=SHELL32.dll real_rva=0x24FAB0 ok=1
+[pid=6504 tid=8116] wrp81: desktop-context tag=install base=0x00007FF6A03C0000 slot=0x00007FF6A0531130 state=null value=0x0000000000000000
+[pid=6504 tid=8116] iat: USER32.dll!GetShellWindow old=00007ff8a92915e0 new=00007ff875dca480 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!FindWindowW old=00007ff8a928d6d0 new=00007ff875dca4f0 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!FindWindowExW old=00007ff8a928a2f0 new=00007ff875dca590 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!ShowWindow old=00007ff8a92b3e90 new=00007ff875dbd4c0 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!CreateWindowExW old=00007ff8a925ed10 new=00007ff875dbca70 writeback=ok
+[pid=6504 tid=8116] iat: api-ms-win-core-synch-l1-2-0.dll!OpenEventW old=00007ff8a80b7700 new=00007ff875dcaf30 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!RegisterWindowMessageW old=00007ff8a9290830 new=00007ff875dcafc0 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!RegisterClassExW old=00007ff8a925ecd0 new=00007ff875dcb030 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!RegisterClassW old=00007ff8a925ec50 new=00007ff875dcb690 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!DefWindowProcW old=00007ff8aac61f10 new=00007ff875dcbba0 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!SetWindowLongPtrW old=00007ff8a925a840 new=00007ff875dcbdd0 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!CreateWindowInBand old=00007ff8a925e660 new=00007ff875dcbe80 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!DestroyWindow old=00007ff8a92b2c70 new=00007ff875dbd850 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!PostMessageW old=00007ff8a926d500 new=00007ff875dcc310 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!SendMessageW old=00007ff8a92562b0 new=00007ff875dcd470 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!SendMessageTimeoutW old=00007ff8a928a3d0 new=00007ff875dcd530 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!CallWindowProcW old=00007ff8a9256e50 new=00007ff875dcd630 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!DispatchMessageW old=00007ff8a928a900 new=00007ff875dcd710 writeback=ok
+[pid=6504 tid=8116] iat: RegisterShellHookWindow slot not found
+[pid=6504 tid=8116] iat: DeregisterShellHookWindow slot not found
+[pid=6504 tid=8116] iat: SetTaskmanWindow slot not found
+[pid=6504 tid=8116] iat: SetShellWindow slot not found
+[pid=6504 tid=8116] iat: USER32.dll!GetWindowBand old=00007ff8a928c950 new=00007ff875db4660 writeback=ok
+[pid=6504 tid=8116] iat: GetWindowBand hooked
+[pid=6504 tid=8116] iat: USER32.dll!ChangeWindowMessageFilterEx old=00007ff8a92b2ab0 new=00007ff875db3e20 writeback=ok
+[pid=6504 tid=8116] iat: ChangeWindowMessageFilterEx hooked
+[pid=6504 tid=8116] iat: ChangeWindowMessageFilter slot not found
+[pid=6504 tid=8116] iat: api-ms-win-core-libraryloader-l1-2-0.dll!GetProcAddress old=00007ff8a8074dc0 new=00007ff875db5100 writeback=ok
+[pid=6504 tid=8116] iat: GetProcAddress hooked
+[pid=6504 tid=8116] iat: api-ms-win-core-libraryloader-l1-2-0.dll!LoadStringW old=00007ff8a8065a50 new=00007ff875dca360 writeback=ok
+[pid=6504 tid=8116] iat: LoadStringW hooked
+[pid=6504 tid=8116] iat: api-ms-win-core-sidebyside-l1-1-0.dll!ActivateActCtx old=00007ff8a810f530 new=00007ff875db1630 writeback=ok
+[pid=6504 tid=8116] iat: api-ms-win-core-sidebyside-l1-1-0.dll!DeactivateActCtx old=00007ff8a810f470 new=00007ff875db16c0 writeback=ok
+[pid=6504 tid=8116] iat: api-ms-win-core-sidebyside-l1-1-0.dll!CreateActCtxW old=00007ff8a812fb30 new=00007ff875db1750 writeback=ok
+[pid=6504 tid=8116] iat: diag actctx slots create=1 activate=1 deactivate=1
+[pid=6504 tid=8116] iat: SHCORE.dll#130 old=00007ff8a9f98020 writeback=ok
+[pid=6504 tid=8116] delay-iat: Bcp47Langs.dll!SqmLanguageProfileData old=00007ff6a03fd640 new=00007ff875db1e70 writeback=ok
+[pid=6504 tid=8116] code: explorer+0x3BA6E patched (before=74 54 after=90 90)
+[pid=6504 tid=8116] code: explorer+0x59308 cleanup probe installed stub=00007ff6b0410000 target=00007ff875dcc3d0
+[pid=6504 tid=8116] code: explorer+0x4BE11 dispatch probe installed
+[pid=6504 tid=8116] code: explorer+0x5976B dispatch probe installed
+[pid=6504 tid=8116] code: explorer+0x12F8A WM_DESTROY branch probe installed, stub installed
+[pid=6504 tid=8116] code: explorer+0x1460 vtable entry probe installed stub installed
+[pid=6504 tid=8116] code: explorer+0x32060 taskband entry probe kind=1 installed stub installed
+[pid=6504 tid=8116] code: explorer+0x3547C taskband entry probe kind=2 installed stub installed
+[pid=6504 tid=8116] code: explorer+0xB094 taskband entry probe kind=3 installed stub installed
+[pid=6504 tid=8116] code: explorer+0xB1F4 band call probe installed name=sched stub=00007ff6c03c0000 hook=00007ff875db3280
+[pid=6504 tid=8116] code: explorer+0xB2AE band call probe installed name=regtask-A stub=00007ff6803c0000 hook=00007ff875db1f90
+[pid=6504 tid=8116] code: explorer+0xB2C1 band call probe installed name=resolve-A stub=00007ff6a83c0000 hook=00007ff875db1e90
+[pid=6504 tid=8116] code: explorer+0x3619C band call probe installed name=regtask-B stub=00007ff6c03f0000 hook=00007ff875db1f90
+[pid=6504 tid=8116] code: explorer+0x361AF band call probe installed name=resolve-B stub=00007ff6803f0000 hook=00007ff875db1e90
+[pid=6504 tid=8116] code: explorer+0x3AF88 tray sink bypass installed (48 8B 3E -> 48 31 FF)
+[pid=6504 tid=8116] code: explorer+0x35457 gate byte check patched (je -> 6 NOP)
+[pid=6504 tid=8116] code: explorer+0x320A0 dispatcher validation patched (jne -> 6 NOP)
+[pid=6504 tid=8116] iat: win32u.dll!NtUserDestroyWindow old=00007ff8a7c02530 new=00007ff875dccd00 writeback=ok
+[pid=6504 tid=8116] iat: USER32!NtUserDestroyWindow probe installed
+[pid=6504 tid=8116] iat: win32u.dll!NtUserMessageCall old=00007ff8a7c01330 new=00007ff875dcd020 writeback=ok
+[pid=6504 tid=8116] iat: USER32!NtUserMessageCall probe installed
+[pid=6504 tid=8116] iat: api-ms-win-core-processthreads-l1-1-2.dll!CreateThread old=00007ff8a9582560 new=00007ff875dcc8e0 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!PostQuitMessage old=00007ff8a92a0d20 new=00007ff875dcc9d0 writeback=ok
+[pid=6504 tid=8116] iat: thread probes CreateThread=1 PostQuitMessage=1 ExitThread=0
+[pid=6504 tid=8116] iat: UxTheme.dll!OpenThemeData old=00007ff8a57e2e80 new=00007ff875db6830 writeback=ok
+[pid=6504 tid=8116] wrp81: theme-layout-probe optional-missing uxtheme.dll!OpenThemeDataEx
+[pid=6504 tid=8116] iat: UxTheme.dll!GetThemePartSize old=00007ff8a57d74c0 new=00007ff875db7920 writeback=ok
+[pid=6504 tid=8116] iat: UxTheme.dll!GetThemeMargins old=00007ff8a57d5880 new=00007ff875db5a20 writeback=ok
+[pid=6504 tid=8116] iat: UxTheme.dll!GetThemeColor old=00007ff8a57d6760 new=00007ff875db6f20 writeback=ok
+[pid=6504 tid=8116] iat: UxTheme.dll!DrawThemeText old=00007ff8a57e0390 new=00007ff875db7530 writeback=ok
+[pid=6504 tid=8116] iat: UxTheme.dll!DrawThemeTextEx old=00007ff8a57d6000 new=00007ff875db71f0 writeback=ok
+[pid=6504 tid=8116] iat: UxTheme.dll!CloseThemeData old=00007ff8a57c7150 new=00007ff875db6cc0 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!SetWindowPos old=00007ff8a92b3dd0 new=00007ff875db5e80 writeback=ok
+[pid=6504 tid=8116] iat: USER32.dll!MoveWindow old=00007ff8a92b3630 new=00007ff875dba0b0 writeback=ok
+[pid=6504 tid=8116] wrp81: theme-layout-probe installed 9/9
+[pid=6504 tid=8116] iat: theme-layout-probe installed
+[pid=6504 tid=8116] iat: hooks installed
+[pid=6504 tid=8116] wrp81: seq phase=hooks_install pid=6504 tid=8116 status=end flush=1
+[pid=6504 tid=8116] wrp81: seq phase=tls_attach pid=6504 tid=8116 status=end flush=1
+[pid=6504 tid=8116] wrp81: seq phase=dllmain_attach pid=6504 tid=8116 status=begin flush=1
+[pid=6504 tid=8116] wrp81: attached
+[pid=6504 tid=8116] wrp81: VEH installed handle=0000000000230810
+[pid=6504 tid=8116] wrp81: seq phase=dllmain_attach pid=6504 tid=8116 status=veh_ready flush=1
+[pid=6504 tid=8116] wrp81: InitCommonControlsEx icc=0x0000C4FF ok=1 err=183
+[pid=6504 tid=8116] wrp81: seq phase=dllmain_attach pid=6504 tid=8116 status=end flush=1
+[pid=6504 tid=8116] wrp81: dll-load name=UMPDC.dll base=0x00007ff8a7a50000
+[pid=6504 tid=8116] wrp81: guard RegisterWindowMessageW name=CabinetWClass -> 49524
+[pid=6504 tid=8116] wrp81: guard RegisterWindowMessageW name=SHELLHOOK -> 49193
+[pid=6504 tid=8116] wrp81: guard FindWindowW class=Progman title=(null) -> 000000000002018a
+[pid=6504 tid=8116] wrp81: dll-load name=Windows.Storage.dll base=0x00007ff8a0830000
+[pid=6504 tid=8116] wrp81: dll-load name=bcryptPrimitives.dll base=0x00007ff8a8630000
+[pid=6504 tid=7472] wrp81: dll-load name=ole32.dll base=0x00007ff8a9630000
+[pid=6504 tid=7472] wrp81: dll-load name=clbcatq.dll base=0x00007ff8a9410000
+[pid=6504 tid=7472] wrp81: dll-load name=srvcli.dll base=0x00007ff8a1ff0000
+[pid=6504 tid=7472] wrp81: dll-load name=netutils.dll base=0x00007ff8a65c0000
+[pid=6504 tid=7472] wrp81: dll-load name=iertutil.dll base=0x00007ff8a10c0000
+[pid=6504 tid=7472] wrp81: dll-load name=urlmon.dll base=0x00007ff8a1470000
+[pid=6504 tid=7472] wrp81: dll-load name=virtdisk.dll base=0x00007ff8a1f50000
+[pid=6504 tid=7472] wrp81: dll-load name=windows.system.launcher.dll base=0x00007ff89d250000
+[pid=6504 tid=7472] wrp81: dll-load name=NetworkExplorer.dll base=0x00007ff89b0b0000
+[pid=6504 tid=7472] wrp81: dll-load name=edputil.dll base=0x00007ff88a8b0000
+[pid=6504 tid=7472] wrp81: dll-load name=icu.dll base=0x00007ff89a650000
+[pid=6504 tid=7472] wrp81: dll-load name=StructuredQuery.dll base=0x00007ff87b3c0000
+[pid=6504 tid=7472] wrp81: dll-load name=MSWB7.dll base=0x00007ff877ad0000
+[pid=6504 tid=7472] wrp81: dll-load name=Windows.Storage.Search.dll base=0x00007ff87c2e0000
+[pid=6504 tid=7472] wrp81: dll-load name=windows.system.launcher.dll base=0x00007ff89d250000
+[pid=6504 tid=7472] wrp81: dll-load name=explorerframe.dll base=0x00007ff863ed0000
+[pid=6504 tid=7472] wrp81: module-probe module=explorerframe.dll api=RegisterShellHookWindow status=slot-not-found
+[pid=6504 tid=7472] wrp81: module-probe module=explorerframe.dll api=DeregisterShellHookWindow status=slot-not-found
+[pid=6504 tid=7472] wrp81: module-probe module=explorerframe.dll api=SetTaskmanWindow status=slot-not-found
+[pid=6504 tid=7472] wrp81: module-probe module=explorerframe.dll api=SetShellWindow status=slot-not-found
+[pid=6504 tid=7472] wrp81: module-probe module=explorerframe.dll api=ChangeWindowMessageFilter status=slot-not-found
+[pid=6504 tid=7472] iat: api-ms-win-core-libraryloader-l1-2-0.dll!GetProcAddress old=00007ff8a8074dc0 new=00007ff875db5100 writeback=ok
+[pid=6504 tid=7472] wrp81: module-probe module=explorerframe.dll api=GetProcAddress status=hooked
+[pid=6504 tid=7996] wrp81: dll-load name=OneCoreCommonProxyStub.dll base=0x00007ff889ea0000
+[pid=6504 tid=7472] wrp81: dll-load name=Windows.System.Launcher.dll base=0x00007ff89d250000
+[pid=6504 tid=7472] wrp81: dll-load name=windows.staterepositorycore.dll base=0x00007ff898c30000
+[pid=6504 tid=8004] wrp81: dll-load name=CFGMGR32.dll base=0x00007ff8a7720000
+[pid=6504 tid=7472] wrp81: dll-load name=ActXPrxy.dll base=0x00007ff87b8f0000
+[pid=6504 tid=7996] wrp81: dll-load name=Windows.StateRepositoryPS.dll base=0x00007ff892570000

@@ -1,0 +1,20 @@
+{
+    "classification":  "BEST_EFFORT",
+    "sourceCommit":  "9838ff094f18e03e79c105663500543ab01eafa8",
+    "os":  {
+               "Caption":  "Microsoft Windows Server 2025 Datacenter",
+               "Version":  "10.0.26100",
+               "BuildNumber":  "26100",
+               "OSArchitecture":  "64-bit"
+           },
+    "sessionId":  2,
+    "launchPid":  8452,
+    "launched":  true,
+    "survivedObservation":  false,
+    "windowsObserved":  false,
+    "observationSeconds":  3,
+    "error":  null,
+    "shellRestored":  true,
+    "notes":  "Process survival does not prove a working shell. No Server compatibility or blur claim.",
+    "exitCode":  1
+}

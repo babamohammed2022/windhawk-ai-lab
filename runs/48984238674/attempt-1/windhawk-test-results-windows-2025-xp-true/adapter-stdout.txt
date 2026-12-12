@@ -1,0 +1,2 @@
+Transcript started, output file is D:\a\windhawk-ai-lab\windhawk-ai-lab\results\latest\transcript.txt
+Transcript stopped, output file is D:\a\windhawk-ai-lab\windhawk-ai-lab\results\latest\transcript.txt

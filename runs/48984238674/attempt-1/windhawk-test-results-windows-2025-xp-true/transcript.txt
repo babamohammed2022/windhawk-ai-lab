@@ -1,0 +1,23 @@
+﻿**********************
+Windows PowerShell transcript start
+Start time: 20261212141449
+Username: runnervm97w80\runneradmin
+RunAs User: runnervm97w80\runneradmin
+Configuration Name: 
+Machine: runnervm97w80 (Microsoft Windows NT 10.0.26100.0)
+Host Application: powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\a\windhawk-ai-lab\windhawk-ai-lab\ci\run-explorer81.ps1
+Process ID: 7712
+PSVersion: 5.1.26100.33822
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.33822
+BuildVersion: 10.0.26100.33822
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcript started, output file is D:\a\windhawk-ai-lab\windhawk-ai-lab\results\latest\transcript.txt
+**********************
+Windows PowerShell transcript end
+End time: 20261212141508
+**********************
