@@ -1,0 +1,3 @@
+Transcript started, output file is D:\a\windhawk-ai-lab\windhawk-ai-lab\results\latest\transcript.txt
+TEST_ERROR: The term 'Get-FileHash' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.
+Transcript stopped, output file is D:\a\windhawk-ai-lab\windhawk-ai-lab\results\latest\transcript.txt

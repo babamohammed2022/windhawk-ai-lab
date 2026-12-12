@@ -1,0 +1,19 @@
+{
+    "classification":  "BEST_EFFORT",
+    "sourceCommit":  "9838ff094f18e03e79c105663500543ab01eafa8",
+    "os":  {
+               "Caption":  "Microsoft Windows Server 2025 Datacenter",
+               "Version":  "10.0.26100",
+               "BuildNumber":  "26100",
+               "OSArchitecture":  "64-bit"
+           },
+    "sessionId":  2,
+    "launchPid":  null,
+    "launched":  false,
+    "survivedObservation":  false,
+    "windowsObserved":  false,
+    "observationSeconds":  0,
+    "error":  "The term \u0027Get-FileHash\u0027 is not recognized as the name of a cmdlet, function, script file, or operable program. Check the spelling of the name, or if a path was included, verify that the path is correct and try again.",
+    "shellRestored":  true,
+    "notes":  "Process survival does not prove a working shell. No Server compatibility or blur claim."
+}

@@ -1,0 +1,1 @@
+This branch reuses a legacy 2022/2025 matrix. XP=true/false are redundant replicates, not Explorer modes. The subsequent Task Manager PASS assertion is inapplicable and is expected to fail. No Task Manager mod is installed/executed by this harness.
