@@ -1,25 +1,56 @@
 {
   "modFile": "mods/active_mod.wh.cpp",
   "restartExplorerOnLoad": false,
-  "warmupSeconds": 30,
-  "openTestWindows": false,
+  "warmupSeconds": 35,
+  "openTestWindows": true,
   "settings": {
-    "hotkeyEnabled": false,
-    "xpStyle": false
+    "taskbarSkin": "win7",
+    "perPixelTaskbar": true,
+    "taskbarBackgroundOpacity": 155,
+    "dwmBlurGlassAero": false
   },
   "actions": [
     {
-      "type": "taskmgr_probe",
-      "method": "launchtm",
-      "navigate": true
+      "type": "assert",
+      "name": "recreated-taskbar-visible-after-start",
+      "family": "recreated_taskbar",
+      "expect": "present"
     },
     {
-      "type": "taskmgr_probe",
-      "method": "powershell"
+      "type": "screenshot",
+      "name": "taskbar-after-start.png"
     },
     {
-      "type": "taskmgr_probe",
-      "method": "cmd"
+      "type": "move_taskbar_center"
+    },
+    {
+      "type": "wait",
+      "ms": 1500
+    },
+    {
+      "type": "assert",
+      "name": "recreated-taskbar-visible-after-hover",
+      "family": "recreated_taskbar",
+      "expect": "present"
+    },
+    {
+      "type": "move",
+      "x": 500,
+      "y": 250
+    },
+    {
+      "type": "monitor_taskbar",
+      "seconds": 60
+    },
+    {
+      "type": "assert",
+      "name": "recreated-taskbar-visible-after-60s",
+      "family": "recreated_taskbar",
+      "expect": "present"
+    },
+    {
+      "type": "screenshot",
+      "name": "taskbar-after-60s.png"
     }
   ]
 }

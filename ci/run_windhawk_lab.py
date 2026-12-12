@@ -277,6 +277,7 @@ def list_visible_windows(limit: int = 40) -> list[dict]:
 KNOWN_WINDOW_FAMILIES = {
     "charms": ("WhCharmsBar", "CharmsBar"),
     "taskbar": ("Shell_TrayWnd", "Shell_SecondaryTrayWnd", "WhTaskbar"),
+    "recreated_taskbar": ("WH_Taskbar81",),
     "start_menu": ("Windows.UI.Core.CoreWindow", "WhStartMenu", "Start"),
     "flyout": ("WhCharmsBarPortVolumeFlyout", "WhCharmsBarPortMenu", "WhCharmsBarPortSettingsPane"),
 }
@@ -309,7 +310,8 @@ def enum_mod_windows() -> list[dict]:
         # filtrare solo su "WhCharmsBar" faceva sembrare assenti anche le finestre del menu
         # Start che c'erano.
         if (cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar")
-                or cls_name.startswith("Wh81U3") or cls_name.startswith("Win81_Update3")):
+                or cls_name.startswith("Wh81U3") or cls_name.startswith("Win81_Update3")
+                or cls_name.startswith("WH_Taskbar81")):
             pid = wintypes.DWORD(0)
             user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
             r = wintypes.RECT()
@@ -346,7 +348,8 @@ def enum_mod_windows_all() -> list[dict]:
         # filtrare solo su "WhCharmsBar" faceva sembrare assenti anche le finestre del menu
         # Start che c'erano.
         if (cls_name.startswith("WhCharmsBar") or cls_name.startswith("CharmsBar")
-                or cls_name.startswith("Wh81U3") or cls_name.startswith("Win81_Update3")):
+                or cls_name.startswith("Wh81U3") or cls_name.startswith("Win81_Update3")
+                or cls_name.startswith("WH_Taskbar81")):
             pid = wintypes.DWORD(0)
             user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
             r = wintypes.RECT()
@@ -1406,7 +1409,15 @@ if ($events) {{
 def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_taken: list[str]) -> None:
     for step in actions:
         kind = step.get("type", "")
-        if kind == "wait":
+        if kind == "monitor_taskbar":
+            samples = []
+            for _ in range(int(step.get("seconds", 60)) // 3):
+                time.sleep(3)
+                samples.append({"time": time.time(), "mod_windows": enum_mod_windows(),
+                                "explorer": explorer_pids()})
+            with open(os.path.join(RESULTS_DIR, "taskbar-liveness.json"), "w", encoding="utf-8") as f:
+                json.dump(samples, f, indent=2)
+        elif kind == "wait":
             time.sleep(step.get("ms", 1000) / 1000.0)
         elif kind == "move_taskbar_center":
             mouse_move(screen_w // 2, screen_h - 18)
@@ -1610,6 +1621,16 @@ def main() -> int:
     with open(mod_path, "r", encoding="utf-8", errors="replace") as f:
         source_text = f.read()
 
+    # Inherited matrix labels XP=false/true are repurposed explicitly as
+    # live-blur OFF/ON. No XP-style taskmgr setting is used by this mod.
+    blur_on = os.environ.get("TASKMGR_XP_STYLE", "false").lower() == "true"
+    scenario.setdefault("settings", {}).pop("xpStyle", None)
+    scenario["settings"]["experimentalLiveBlur"] = blur_on
+    scenario["settings"]["dwmBlurGlassAero"] = False  # Provider not installed.
+    with open(os.path.join(RESULTS_DIR, "taskbar-test-mode.json"), "w", encoding="utf-8") as mode:
+        json.dump({"live_blur": blur_on, "dwmblurglass_installed": False,
+                   "best_effort": True, "inherited_xp_label_means": "blur OFF/ON",
+                   "scope": "taskbar 1.4.0 alpha-quarantine-02-veh only"}, mode, indent=2)
     meta = parse_windhawk_mod(source_text)
     log(f"Loaded mod metadata: id={meta['id']} version={meta['version']} include={meta['include']}")
 
@@ -1882,6 +1903,13 @@ def main() -> int:
     with open(os.path.join(RESULTS_DIR, "engine-logs.txt"), "w", encoding="utf-8") as f:
         f.write(engine_logs or "(no engine log files found)\n")
 
+    # Preserve first-chance VEH evidence from both launcher and tool PIDs.
+    # An empty diagnostic file is not a guarantee of crash-free behavior.
+    for path in glob.glob(os.path.join(os.environ.get("TEMP", ""), "t81-taskbar-diag-*.log")):
+        try:
+            shutil.copy2(path, os.path.join(RESULTS_DIR, os.path.basename(path)))
+        except OSError as exc:
+            log(f"VEH log copy failed: {type(exc).__name__}")
     trays_after = enum_tray_windows()
     if take_screenshot(os.path.join(RESULTS_DIR, "99-after-unload.png")):
         screenshots.append("99-after-unload.png")
