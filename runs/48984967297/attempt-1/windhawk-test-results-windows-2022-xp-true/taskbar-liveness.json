@@ -1,0 +1,622 @@
+[
+  {
+    "time": 1797085514.0121334,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085517.055831,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085520.1009042,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085523.145244,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085526.1906438,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085529.237908,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085532.294623,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085535.3432128,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085538.3900478,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085541.4387074,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085544.484064,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085547.5299044,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085550.5753727,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085553.6202683,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085556.6652374,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085559.7104099,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085562.7552571,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085565.7995205,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085568.8433418,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  },
+  {
+    "time": 1797085571.8877203,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81NativeControlOverlay",
+        "pid": 5976,
+        "visible": false,
+        "rect": [
+          907,
+          728,
+          971,
+          768
+        ]
+      },
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 5976,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      6708,
+      5976
+    ]
+  }
+]

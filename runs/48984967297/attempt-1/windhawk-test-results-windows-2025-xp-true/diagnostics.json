@@ -1,0 +1,141 @@
+{
+  "explorer_pids": [
+    9036,
+    8508
+  ],
+  "visible_windows": [
+    {
+      "class": "WH_Taskbar81_GDILab",
+      "pid": 8508,
+      "rect": [
+        0,
+        728,
+        1024,
+        768
+      ],
+      "title": "Windows 8.1 Taskbar Recreation"
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 9036,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "EdgeUiInputTopWndClass",
+      "pid": 9036,
+      "rect": [
+        15,
+        0,
+        1024,
+        4
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 9036,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 9036,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 9036,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 9036,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "Notepad",
+      "pid": 6884,
+      "rect": [
+        78,
+        78,
+        846,
+        597
+      ],
+      "title": "Untitled - Notepad"
+    },
+    {
+      "class": "CASCADIA_HOSTING_WINDOW_CLASS",
+      "pid": 4392,
+      "rect": [
+        44,
+        52,
+        1088,
+        687
+      ],
+      "title": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+    },
+    {
+      "class": "PseudoConsoleWindow",
+      "pid": 10184,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "#32770",
+      "pid": 7192,
+      "rect": [
+        311,
+        319,
+        731,
+        511
+      ],
+      "title": "System Properties"
+    },
+    {
+      "class": "Progman",
+      "pid": 9036,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Program Manager"
+    }
+  ],
+  "windhawk_processes": "\"windhawk.exe\",\"8984\",\"Services\",\"0\",\"11,880 K\"\n\"windhawk.exe\",\"5296\",\"Console\",\"2\",\"14,716 K\"\n"
+}

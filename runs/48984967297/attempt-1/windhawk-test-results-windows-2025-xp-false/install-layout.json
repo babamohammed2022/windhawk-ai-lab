@@ -1,0 +1,156 @@
+{
+  "dirs": {
+    "<WH>": [
+      "command-line.txt",
+      "uninstall.exe",
+      "windhawk-cli.exe",
+      "windhawk-core.dll",
+      "windhawk-mod-elevated.exe",
+      "windhawk-mod-uiaccess.exe",
+      "windhawk-mod.exe",
+      "windhawk-ui.exe",
+      "windhawk.exe",
+      "windhawk.ini"
+    ],
+    "<WH>\\Compiler": [
+      "LICENSE.TXT",
+      "compile_flags.txt"
+    ],
+    "<WH>\\Compiler\\aarch64-w64-mingw32": [],
+    "<WH>\\Compiler\\bin": [
+      "aarch64-w64-windows-gnu.cfg",
+      "clang++.exe",
+      "clang-20.exe",
+      "clangd.exe",
+      "i686-w64-windows-gnu.cfg",
+      "ld.lld.exe",
+      "libLLVM-20.dll",
+      "libc++.dll",
+      "libclang-cpp.dll",
+      "libunwind.dll",
+      "mingw32-common.cfg",
+      "x86_64-w64-windows-gnu.cfg"
+    ],
+    "<WH>\\Compiler\\i686-w64-mingw32": [],
+    "<WH>\\Compiler\\include": [
+      "__libunwind_config.h",
+      "_bsd_types.h",
+      "_cygwin.h",
+      "_dbdao.h",
+      "_mingw.h",
+      "_mingw_dxhelper.h",
+      "_mingw_mac.h",
+      "_mingw_off_t.h",
+      "_mingw_secapi.h",
+      "_mingw_stat64.h",
+      "_mingw_stdarg.h",
+      "_mingw_unicode.h",
+      "_timeval.h",
+      "accctrl.h",
+      "aclapi.h",
+      "aclui.h",
+      "activation.h",
+      "activation.idl",
+      "activaut.h",
+      "activaut.idl",
+      "activdbg.h",
+      "activdbg.idl",
+      "activdbg100.h",
+      "activdbg100.idl",
+      "activecf.h"
+    ],
+    "<WH>\\Compiler\\lib": [],
+    "<WH>\\Compiler\\share": [],
+    "<WH>\\Compiler\\x86_64-w64-mingw32": [],
+    "<WH>\\Engine": [],
+    "<WH>\\Engine\\2.0.0": [
+      "engine.ini"
+    ],
+    "<WH>\\ModsRuntime": [],
+    "<WH>\\ModsRuntime\\32": [
+      "libc++.whl",
+      "libunwind.whl",
+      "windhawk-mod-shim.dll"
+    ],
+    "<WH>\\ModsRuntime\\64": [
+      "libc++.whl",
+      "libunwind.whl",
+      "windhawk-mod-shim.dll"
+    ],
+    "<WH>\\ModsRuntime\\arm64": [
+      "libc++.whl",
+      "libunwind.whl",
+      "windhawk-mod-shim.dll"
+    ],
+    "<WH>\\UI": [
+      "VSCodium.VisualElementsManifest.xml",
+      "VSCodium.exe",
+      "chrome_100_percent.pak",
+      "chrome_200_percent.pak",
+      "d3dcompiler_47.dll",
+      "ffmpeg.dll",
+      "icudtl.dat",
+      "libEGL.dll",
+      "libGLESv2.dll",
+      "resources.pak",
+      "snapshot_blob.bin",
+      "v8_context_snapshot.bin",
+      "vk_swiftshader.dll",
+      "vk_swiftshader_icd.json",
+      "vulkan-1.dll"
+    ],
+    "<WH>\\UI\\bin": [
+      "codium",
+      "codium.cmd"
+    ],
+    "<WH>\\UI\\locales": [
+      "af.pak",
+      "am.pak",
+      "ar.pak",
+      "bg.pak",
+      "bn.pak",
+      "ca.pak",
+      "cs.pak",
+      "da.pak",
+      "de.pak",
+      "el.pak",
+      "en-GB.pak",
+      "en-US.pak",
+      "es-419.pak",
+      "es.pak",
+      "et.pak",
+      "fa.pak",
+      "fi.pak",
+      "fil.pak",
+      "fr.pak",
+      "gu.pak",
+      "he.pak",
+      "hi.pak",
+      "hr.pak",
+      "hu.pak",
+      "id.pak"
+    ],
+    "<WH>\\UI\\resources": []
+  },
+  "exes": [
+    "<WH>\\uninstall.exe",
+    "<WH>\\windhawk-cli.exe",
+    "<WH>\\windhawk-mod-elevated.exe",
+    "<WH>\\windhawk-mod-uiaccess.exe",
+    "<WH>\\windhawk-mod.exe",
+    "<WH>\\windhawk-ui.exe",
+    "<WH>\\windhawk.exe",
+    "<WH>\\Compiler\\bin\\clang++.exe",
+    "<WH>\\Compiler\\bin\\clang-20.exe",
+    "<WH>\\Compiler\\bin\\clangd.exe",
+    "<WH>\\Compiler\\bin\\ld.lld.exe",
+    "<WH>\\UI\\VSCodium.exe"
+  ],
+  "registry": {
+    "HKLM\\SOFTWARE\\Windhawk": "\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Engine\n\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Engine\\Mods\n\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Engine\\ModsWritable\n\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Engine\\Settings\n    LoggingVerbosity    REG_DWORD    0x0\n    Include    REG_SZ    \n    Exclude    REG_SZ    \n    InjectIntoCriticalProcesses    REG_DWORD    0x0\n    InjectIntoIncompatiblePrograms    REG_DWORD    0x0\n    InjectIntoGames    REG_DWORD    0x0\n    DisableSymbolsCleanup    REG_DWORD    0x0\n\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Settings\n    Language    REG_SZ    en\n    LoggingVerbosity    REG_DWORD    0x0\n    HideTrayIcon    REG_DWORD    0x0\n    AlwaysCompileModsLocally    REG_DWORD    0x0\n    DontAutoShowToolkit    REG_DWORD    0x0\n    DisableToolkitHotkey    REG_DWORD    0x0\n    ModTasksDialogDelay    REG_DWORD    0x7d0\n    SafeMode    REG_DWORD    0x0\n",
+    "HKLM\\SOFTWARE\\Windhawk\\Engine": "\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Engine\\Mods\n\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Engine\\ModsWritable\n\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Windhawk\\Engine\\Settings\n    LoggingVerbosity    REG_DWORD    0x0\n    Include    REG_SZ    \n    Exclude    REG_SZ    \n    InjectIntoCriticalProcesses    REG_DWORD    0x0\n    InjectIntoIncompatiblePrograms    REG_DWORD    0x0\n    InjectIntoGames    REG_DWORD    0x0\n    DisableSymbolsCleanup    REG_DWORD    0x0\n",
+    "HKLM\\SOFTWARE\\Windhawk\\Engine\\Mods": "",
+    "HKLM\\SOFTWARE\\Windhawk\\UI": "(missing)"
+  },
+  "service": "SERVICE_NAME: Windhawk \n        TYPE               : 10  WIN32_OWN_PROCESS  \n        STATE              : 4  RUNNING \n                                (STOPPABLE, NOT_PAUSABLE, IGNORES_SHUTDOWN)\n        WIN32_EXIT_CODE    : 0  (0x0)\n        SERVICE_EXIT_CODE  : 0  (0x0)\n        CHECKPOINT         : 0x0\n        WAIT_HINT          : 0x0"
+}

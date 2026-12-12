@@ -1,0 +1,119 @@
+{
+  "explorer_pids": [
+    4280,
+    1000
+  ],
+  "visible_windows": [
+    {
+      "class": "WH_Taskbar81_GDILab",
+      "pid": 1000,
+      "rect": [
+        0,
+        728,
+        1024,
+        768
+      ],
+      "title": "Windows 8.1 Taskbar Recreation"
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 4280,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "EdgeUiInputTopWndClass",
+      "pid": 4280,
+      "rect": [
+        15,
+        0,
+        1024,
+        4
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 4280,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 4280,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "Notepad",
+      "pid": 796,
+      "rect": [
+        52,
+        52,
+        820,
+        577
+      ],
+      "title": "Untitled - Notepad"
+    },
+    {
+      "class": "ConsoleWindowClass",
+      "pid": 1440,
+      "rect": [
+        31,
+        52,
+        1024,
+        571
+      ],
+      "title": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+    },
+    {
+      "class": "Windows.UI.Core.CoreWindow",
+      "pid": 2496,
+      "rect": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "title": "Windows Shell Experience Host"
+    },
+    {
+      "class": "Windows.UI.Core.CoreWindow",
+      "pid": 780,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Windows Input Experience"
+    },
+    {
+      "class": "Progman",
+      "pid": 4280,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Program Manager"
+    }
+  ],
+  "windhawk_processes": "\"windhawk.exe\",\"4832\",\"Services\",\"0\",\"9,204 K\"\n\"windhawk.exe\",\"7628\",\"Console\",\"2\",\"11,620 K\"\n"
+}

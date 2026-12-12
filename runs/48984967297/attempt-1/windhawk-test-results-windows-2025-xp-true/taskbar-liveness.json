@@ -1,0 +1,402 @@
+[
+  {
+    "time": 1797085495.9454126,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085498.9971445,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085502.048554,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085505.0997581,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085508.1511745,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085511.2005987,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085514.2510133,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085517.3008819,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085520.3503995,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085523.4020844,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085526.4539564,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085529.5042522,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085532.5554767,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085535.6048608,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085538.6563468,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085541.708555,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085544.7620716,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085547.8147712,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085550.8675084,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  },
+  {
+    "time": 1797085553.9197447,
+    "mod_windows": [
+      {
+        "class": "WH_Taskbar81_GDILab",
+        "pid": 8508,
+        "visible": true,
+        "rect": [
+          0,
+          728,
+          1024,
+          768
+        ]
+      }
+    ],
+    "explorer": [
+      9036,
+      8508
+    ]
+  }
+]

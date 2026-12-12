@@ -1,0 +1,141 @@
+{
+  "explorer_pids": [
+    2020,
+    3120
+  ],
+  "visible_windows": [
+    {
+      "class": "WH_Taskbar81_GDILab",
+      "pid": 3120,
+      "rect": [
+        0,
+        728,
+        1024,
+        768
+      ],
+      "title": "Windows 8.1 Taskbar Recreation"
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2020,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "EdgeUiInputTopWndClass",
+      "pid": 2020,
+      "rect": [
+        15,
+        0,
+        1024,
+        4
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2020,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2020,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2020,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "DummyDWMListenerWindow",
+      "pid": 2020,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "Notepad",
+      "pid": 7648,
+      "rect": [
+        78,
+        78,
+        846,
+        597
+      ],
+      "title": "Untitled - Notepad"
+    },
+    {
+      "class": "CASCADIA_HOSTING_WINDOW_CLASS",
+      "pid": 8608,
+      "rect": [
+        44,
+        52,
+        1088,
+        687
+      ],
+      "title": "C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent"
+    },
+    {
+      "class": "PseudoConsoleWindow",
+      "pid": 8828,
+      "rect": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "title": ""
+    },
+    {
+      "class": "#32770",
+      "pid": 4032,
+      "rect": [
+        311,
+        319,
+        731,
+        511
+      ],
+      "title": "System Properties"
+    },
+    {
+      "class": "Progman",
+      "pid": 2020,
+      "rect": [
+        0,
+        0,
+        1024,
+        768
+      ],
+      "title": "Program Manager"
+    }
+  ],
+  "windhawk_processes": "\"windhawk.exe\",\"3156\",\"Services\",\"0\",\"11,692 K\"\n\"windhawk.exe\",\"7512\",\"Console\",\"2\",\"14,724 K\"\n"
+}

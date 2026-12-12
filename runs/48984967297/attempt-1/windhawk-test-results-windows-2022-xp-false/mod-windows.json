@@ -1,0 +1,24 @@
+[
+  {
+    "class": "WH_Taskbar81NativeControlOverlay",
+    "pid": 1000,
+    "visible": false,
+    "rect": [
+      907,
+      728,
+      971,
+      768
+    ]
+  },
+  {
+    "class": "WH_Taskbar81_GDILab",
+    "pid": 1000,
+    "visible": true,
+    "rect": [
+      0,
+      728,
+      1024,
+      768
+    ]
+  }
+]

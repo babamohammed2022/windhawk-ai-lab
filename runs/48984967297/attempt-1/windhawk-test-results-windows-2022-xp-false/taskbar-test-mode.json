@@ -1,0 +1,7 @@
+{
+  "live_blur": false,
+  "dwmblurglass_installed": false,
+  "best_effort": true,
+  "inherited_xp_label_means": "blur OFF/ON",
+  "scope": "taskbar 1.4.0 alpha-quarantine-02-veh only"
+}
