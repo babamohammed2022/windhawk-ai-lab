@@ -22,7 +22,11 @@ try {
  foreach ($file in $manifest.Keys) {
   $dest=Join-Path $root $file; New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
   Invoke-WebRequest -Uri "https://raw.githubusercontent.com/ryzen8445-cell/explorer8.1-CPP-Edition/$pin/release/alpha-2/$file" -OutFile $dest
-  if ((Get-FileHash $dest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest[$file]) {throw "Hash mismatch: $file"}
+  # Avoid the PowerShell 5/7 module-path mismatch on hosted runners.
+  $sha=[System.Security.Cryptography.SHA256]::Create()
+  $stream=[System.IO.File]::OpenRead($dest)
+  try {$actual=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant()} finally {$stream.Dispose();$sha.Dispose()}
+  if ($actual -ne $manifest[$file]) {throw "Hash mismatch: $file"}
  }
  $manifest | ConvertTo-Json | Set-Content (Join-Path $out 'payload-sha256.json')
  Add-Type -AssemblyName System.Windows.Forms,System.Drawing
