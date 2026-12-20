@@ -78,6 +78,7 @@ function WaitLog($rx, $sec) {
 }
 
 $start = Get-Date
+$env:WRP81_SEH_SELFTEST = '1'   # letto solo dalla build con guardia SEH
 $p = Start-Process $exe -ArgumentList @('--manifest',$man,'--cache',$cache,'--log',$log) -PassThru
 Start-Sleep 5
 Shot '01-controller.png'
@@ -109,6 +110,13 @@ catch { Write-Host "::error::$_" }
 
 # log del wrapper (wrp81.log) accanto alla DLL nella cache
 Get-ChildItem $cache -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $OutDir $_.Name) }
+
+$w = Join-Path $OutDir 'wrp81.log'
+if (Test-Path $w) {
+  $n = @(Select-String -Path $w -Pattern 'seh-guard RECOVERED' -AllMatches).Count
+  "seh_recovered=$n" | Out-File (Join-Path $OutDir 'seh.txt')
+  Select-String -Path $w -Pattern 'seh-guard' | ForEach-Object { $_.Line } | Out-File (Join-Path $OutDir 'seh-lines.txt')
+}
 
 # Recovery: Restore Native Explorer (sempre, anche dopo un crash)
 [void][W]::Click($cpid, 'Restore')
