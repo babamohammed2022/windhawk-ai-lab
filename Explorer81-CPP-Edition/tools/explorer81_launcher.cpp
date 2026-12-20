@@ -5,150 +5,158 @@
 
 namespace {
 constexpr wchar_t kClassName[] = L"Wrp81SimpleLauncherWindow";
-constexpr int kStartButton = 1001;
-constexpr int kResultsButton = 1002;
-constexpr int kReadmeButton = 1003;
-constexpr int kExitButton = 1004;
-constexpr int kStatusLabel = 1005;
-constexpr int kWarningLabel = 1006;
+constexpr int kLaunch81Button = 1001;
+constexpr int kLaunchNativeButton = 1002;
+constexpr int kStop81Button = 1003;
+constexpr int kFolderButton = 1004;
+constexpr int kReadmeButton = 1005;
+constexpr int kCloseButton = 1006;
+constexpr int kStatusLabel = 1007;
+constexpr int kWarningLabel = 1008;
 HFONT g_font = nullptr;
 HWND g_status = nullptr;
+HWND g_stopButton = nullptr;
 std::wstring g_folder;
+std::wstring g_payloadFolder;
+HANDLE g_testProcess = nullptr;
+DWORD g_testPid = 0;
 
 std::wstring Join(const std::wstring& a, const wchar_t* b) {
     if (a.empty()) return b;
     return a + (a.back() == L'\\' ? L"" : L"\\") + b;
 }
 
-std::wstring XmlEscape(const std::wstring& value) {
-    std::wstring out;
-    out.reserve(value.size());
-    for (wchar_t ch : value) {
-        switch (ch) {
-        case L'&': out += L"&amp;"; break;
-        case L'<': out += L"&lt;"; break;
-        case L'>': out += L"&gt;"; break;
-        case L'\"': out += L"&quot;"; break;
-        case L'\'': out += L"&apos;"; break;
-        default: out += ch; break;
-        }
-    }
-    return out;
-}
-
-bool Exists(const std::wstring& path) {
+bool IsFile(const std::wstring& path) {
     const DWORD attrs = GetFileAttributesW(path.c_str());
     return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+bool IsTestRunning() {
+    return g_testProcess && WaitForSingleObject(g_testProcess, 0) == WAIT_TIMEOUT;
 }
 
 void SetStatus(const wchar_t* text) {
     if (g_status) SetWindowTextW(g_status, text);
 }
 
-bool WriteUtf8File(const std::wstring& path, const std::wstring& text) {
-    const int bytes = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1,
-        nullptr, 0, nullptr, nullptr);
-    if (bytes <= 1) return false;
-    std::vector<char> data(static_cast<size_t>(bytes));
-    if (!WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1,
-        data.data(), bytes, nullptr, nullptr)) return false;
-    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
-        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return false;
-    DWORD written = 0;
-    const DWORD payloadBytes = static_cast<DWORD>(data.size() - 1);
-    const bool ok = WriteFile(file, data.data(), payloadBytes,
-        &written, nullptr) && written == payloadBytes;
-    CloseHandle(file);
-    return ok;
-}
-
-bool EnsureDirectory(const std::wstring& path) {
-    if (CreateDirectoryW(path.c_str(), nullptr)) return true;
-    if (GetLastError() != ERROR_ALREADY_EXISTS) return false;
-    const DWORD attrs = GetFileAttributesW(path.c_str());
-    return attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY);
-}
-
 void ShowError(HWND owner, const wchar_t* message) {
-    MessageBoxW(owner, message, L"Explorer 8.1 — avvio prova",
-        MB_OK | MB_ICONERROR);
+    MessageBoxW(owner, message, L"Explorer 8.1 — avvio", MB_OK | MB_ICONERROR);
 }
 
-void LaunchSandbox(HWND owner) {
-    const std::wstring explorer = Join(g_folder, L"explorer.exe");
-    const std::wstring localMarker = Join(g_folder, L"explorer.exe.local");
-    const std::wstring dll = Join(g_folder, L"wrp81.dll");
-    const std::wstring sync = Join(g_folder, L"settingsyncpolicy.dll");
-    const std::wstring script = Join(g_folder, L"run_wrp81_sandbox.ps1");
-    if (!Exists(explorer) || !Exists(localMarker) || !Exists(dll) ||
-        !Exists(sync) || !Exists(script)) {
-        ShowError(owner, L"Mancano uno o più file del pacchetto. Estrai tutto lo ZIP\n"
-            L"in una cartella, senza spostare l'EXE da solo.");
-        SetStatus(L"Pacchetto incompleto: estrai tutti i file nella stessa cartella.");
-        return;
-    }
+void RefreshStopButton() {
+    if (g_stopButton) EnableWindow(g_stopButton, IsTestRunning());
+}
 
-    const std::wstring out = Join(g_folder, L"out");
-    if (!EnsureDirectory(out)) {
-        ShowError(owner, L"Non riesco a creare la cartella 'out' accanto al programma.");
+void LaunchExplorer81(HWND owner) {
+    const std::wstring exe = Join(g_payloadFolder, L"explorer.exe");
+    const std::wstring marker = Join(g_payloadFolder, L"explorer.exe.local");
+    const std::wstring dll = Join(g_payloadFolder, L"wrp81.dll");
+    const std::wstring sync = Join(g_payloadFolder, L"settingsyncpolicy.dll");
+    if (!IsFile(exe) || !IsFile(marker) || !IsFile(dll) || !IsFile(sync)) {
+        ShowError(owner, L"Pacchetto incompleto. Estrai tutto lo ZIP nella stessa cartella "
+            L"e avvia Explorer81-Launcher.exe da lì.");
+        SetStatus(L"Mancano file necessari nella cartella del pacchetto.");
         return;
     }
-    const std::wstring wsb = Join(g_folder, L"wrp81_sandbox.generated.wsb");
-    std::wstring xml =
-        L"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n"
-        L"<Configuration>\r\n"
-        L"  <MappedFolders>\r\n"
-        L"    <MappedFolder>\r\n"
-        L"      <HostFolder>" + XmlEscape(g_folder) + L"</HostFolder>\r\n"
-        L"      <SandboxFolder>C:\\wrp81_test</SandboxFolder>\r\n"
-        L"      <ReadOnly>false</ReadOnly>\r\n"
-        L"    </MappedFolder>\r\n"
-        L"    <MappedFolder>\r\n"
-        L"      <HostFolder>" + XmlEscape(out) + L"</HostFolder>\r\n"
-        L"      <SandboxFolder>C:\\wrp81_out</SandboxFolder>\r\n"
-        L"      <ReadOnly>false</ReadOnly>\r\n"
-        L"    </MappedFolder>\r\n"
-        L"  </MappedFolders>\r\n"
-        L"  <LogonCommand>\r\n"
-        L"    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File "
-        L"C:\\wrp81_test\\run_wrp81_sandbox.ps1 -TestDir C:\\wrp81_test "
-        L"-OutDir C:\\wrp81_out</Command>\r\n"
-        L"  </LogonCommand>\r\n"
-        L"</Configuration>\r\n";
-    if (!WriteUtf8File(wsb, xml)) {
-        ShowError(owner, L"Non sono riuscito a creare il file di avvio della Sandbox.");
+    if (IsTestRunning()) {
+        SetStatus(L"Explorer 8.1 è già in esecuzione.");
         return;
     }
+    if (g_testProcess) { CloseHandle(g_testProcess); g_testProcess = nullptr; }
 
-    wchar_t systemDirectory[MAX_PATH]{};
-    const UINT systemLength = GetSystemDirectoryW(systemDirectory, MAX_PATH);
-    if (!systemLength || systemLength >= MAX_PATH) {
-        ShowError(owner, L"Non riesco a individuare la cartella di sistema di Windows.");
+    std::wstring command = L"\"" + exe + L"\"";
+    std::vector<wchar_t> mutableCommand(command.begin(), command.end());
+    mutableCommand.push_back(L'\0');
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.c_str(), mutableCommand.data(), nullptr, nullptr,
+        FALSE, CREATE_NEW_PROCESS_GROUP, nullptr, g_payloadFolder.c_str(), &si, &pi)) {
+        const DWORD error = GetLastError();
+        wchar_t message[256]{};
+        swprintf_s(message, L"Non riesco ad avviare Explorer 8.1. Errore Windows: %lu.", error);
+        ShowError(owner, message);
+        SetStatus(L"Avvio di Explorer 8.1 non riuscito.");
         return;
     }
-    const std::wstring sandboxExe = Join(systemDirectory, L"WindowsSandbox.exe");
-    if (!Exists(sandboxExe)) {
-        ShowError(owner,
-            L"Windows Sandbox non è installata o attiva su questo PC.\n\n"
-            L"Serve Windows 10 (versione 1903 o successiva) o Windows 11, "
-            L"un'edizione supportata e la funzionalità Windows Sandbox abilitata.\n\n"
-            L"Windows 7 e Windows Home non supportano Windows Sandbox. "
-            L"Chiudi questa finestra: non scegliere un'app per aprire il file .wsb.");
-        SetStatus(L"Windows Sandbox non trovata. La prova non è stata avviata.");
+    CloseHandle(pi.hThread);
+    g_testProcess = pi.hProcess;
+    g_testPid = pi.dwProcessId;
+    RefreshStopButton();
+    SetStatus(L"Explorer 8.1 avviato. Explorer di Windows 11 resta attivo; potresti vedere "
+        L"due barre sovrapposte. Usa 'Chiudi Explorer 8.1' per terminare solo la prova.");
+}
+
+void LaunchNativeExplorer(HWND owner) {
+    wchar_t windowsDirectory[MAX_PATH]{};
+    const UINT length = GetWindowsDirectoryW(windowsDirectory, MAX_PATH);
+    if (!length || length >= MAX_PATH) {
+        ShowError(owner, L"Non riesco a individuare la cartella di Windows.");
         return;
     }
-    const std::wstring parameters = L"\"" + wsb + L"\"";
-    const HINSTANCE result = ShellExecuteW(owner, L"open", sandboxExe.c_str(),
-        parameters.c_str(), g_folder.c_str(), SW_SHOWNORMAL);
+    const std::wstring nativeExe = Join(windowsDirectory, L"explorer.exe");
+    if (!IsFile(nativeExe)) {
+        ShowError(owner, L"Non trovo l'Explorer standard di Windows.");
+        return;
+    }
+    const HINSTANCE result = ShellExecuteW(owner, L"open", nativeExe.c_str(),
+        nullptr, windowsDirectory, SW_SHOWNORMAL);
     if (reinterpret_cast<INT_PTR>(result) <= 32) {
-        ShowError(owner, L"Windows Sandbox è presente ma non si è avviata.\n\n"
-            L"Verifica che la funzionalità sia abilitata e che la virtualizzazione sia attiva.");
-        SetStatus(L"Avvio non riuscito. Controlla Windows Sandbox e la virtualizzazione.");
+        ShowError(owner, L"Non è stato possibile aprire Explorer di Windows 11.");
         return;
     }
-    SetStatus(L"Sandbox avviata. La shell sperimentale gira nel guest, non sul desktop host.\n"
-        L"I risultati saranno salvati nella cartella 'out'.");
+    SetStatus(L"Explorer standard di Windows 11 avviato o portato in primo piano.");
+}
+
+struct EnumProcessWindows { DWORD pid; };
+BOOL CALLBACK CloseTestWindow(HWND hwnd, LPARAM param) {
+    auto* data = reinterpret_cast<EnumProcessWindows*>(param);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (data && pid == data->pid) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    return TRUE;
+}
+
+bool StopExplorer81(HWND owner, bool askBeforeTerminate) {
+    if (!IsTestRunning()) {
+        if (g_testProcess) { CloseHandle(g_testProcess); g_testProcess = nullptr; }
+        g_testPid = 0;
+        RefreshStopButton();
+        SetStatus(L"Explorer 8.1 non è in esecuzione.");
+        return true;
+    }
+    EnumProcessWindows data{g_testPid};
+    EnumWindows(CloseTestWindow, reinterpret_cast<LPARAM>(&data));
+    if (WaitForSingleObject(g_testProcess, 1500) == WAIT_OBJECT_0) {
+        CloseHandle(g_testProcess);
+        g_testProcess = nullptr;
+        g_testPid = 0;
+        RefreshStopButton();
+        SetStatus(L"Explorer 8.1 è stato chiuso. Explorer di Windows 11 è rimasto attivo.");
+        return true;
+    }
+    if (askBeforeTerminate) {
+        const int answer = MessageBoxW(owner,
+            L"Explorer 8.1 non si è chiuso con la richiesta normale.\n\n"
+            L"Vuoi terminare solo il processo di prova Explorer 8.1? "
+            L"Explorer di Windows 11 non verrà chiuso.",
+            L"Chiudere la prova?", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+        if (answer != IDYES) {
+            SetStatus(L"La prova 8.1 è ancora attiva. Explorer Windows 11 non è stato toccato.");
+            return false;
+        }
+    }
+    if (!TerminateProcess(g_testProcess, 0)) {
+        ShowError(owner, L"Non riesco a terminare il processo di prova Explorer 8.1.");
+        return false;
+    }
+    WaitForSingleObject(g_testProcess, 3000);
+    CloseHandle(g_testProcess);
+    g_testProcess = nullptr;
+    g_testPid = 0;
+    RefreshStopButton();
+    SetStatus(L"Processo di prova 8.1 terminato. Explorer di Windows 11 è rimasto attivo.");
+    return true;
 }
 
 void OpenPath(HWND owner, const std::wstring& path) {
@@ -171,37 +179,41 @@ HWND AddControl(HWND parent, const wchar_t* cls, const wchar_t* text,
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
-        const bool outputReady = EnsureDirectory(Join(g_folder, L"out"));
         g_font = CreateFontW(-18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-        AddControl(hwnd, L"STATIC", L"Explorer 8.1 — prova sperimentale",
+        AddControl(hwnd, L"STATIC", L"Scegli quale Explorer avviare",
             SS_LEFT | SS_CENTERIMAGE, 28, 22, 540, 34, 0);
-        HWND warning = AddControl(hwnd, L"STATIC",
-            L"ATTENZIONE  Avvia solo in Windows Sandbox o in una VM usa-e-getta.\n"
-            L"Questa build è incompleta e non modifica il desktop host.",
+        AddControl(hwnd, L"STATIC",
+            L"Explorer 8.1 è sperimentale e non chiude Explorer 11.\n"
+            L"Se vedi due taskbar, usa 'Chiudi Explorer 8.1'.",
             SS_LEFT, 28, 66, 540, 62, kWarningLabel);
-        (void)warning;
-        AddControl(hwnd, L"BUTTON", L"Avvia prova isolata",
-            BS_PUSHBUTTON | WS_TABSTOP, 28, 148, 260, 48, kStartButton);
-        AddControl(hwnd, L"BUTTON", L"Apri risultati",
-            BS_PUSHBUTTON | WS_TABSTOP, 306, 148, 126, 42, kResultsButton);
+        AddControl(hwnd, L"BUTTON", L"Avvia Explorer 8.1 (sperimentale)",
+            BS_PUSHBUTTON | WS_TABSTOP, 28, 148, 310, 48, kLaunch81Button);
+        AddControl(hwnd, L"BUTTON", L"Apri Explorer Windows 11",
+            BS_PUSHBUTTON | WS_TABSTOP, 352, 148, 216, 48, kLaunchNativeButton);
+        g_stopButton = AddControl(hwnd, L"BUTTON", L"Chiudi Explorer 8.1",
+            BS_PUSHBUTTON | WS_TABSTOP, 28, 210, 220, 42, kStop81Button);
+        EnableWindow(g_stopButton, FALSE);
+        AddControl(hwnd, L"BUTTON", L"Apri cartella",
+            BS_PUSHBUTTON | WS_TABSTOP, 260, 210, 145, 42, kFolderButton);
         AddControl(hwnd, L"BUTTON", L"Leggi note",
-            BS_PUSHBUTTON | WS_TABSTOP, 442, 148, 126, 42, kReadmeButton);
+            BS_PUSHBUTTON | WS_TABSTOP, 417, 210, 151, 42, kReadmeButton);
         g_status = AddControl(hwnd, L"STATIC",
-            outputReady ? L"Pronto. Premi 'Avvia prova isolata' per iniziare." :
-                          L"Non riesco a creare la cartella 'out' accanto al pacchetto.",
-            SS_LEFT, 30, 218, 538, 58, kStatusLabel);
-        AddControl(hwnd, L"BUTTON", L"Chiudi",
-            BS_PUSHBUTTON | WS_TABSTOP, 450, 294, 118, 36, kExitButton);
+            L"Pronto. Scegli una delle due versioni.", SS_LEFT,
+            30, 274, 538, 54, kStatusLabel);
+        AddControl(hwnd, L"BUTTON", L"Chiudi interfaccia",
+            BS_PUSHBUTTON | WS_TABSTOP, 400, 344, 168, 36, kCloseButton);
         return 0;
     }
     case WM_COMMAND:
         switch (LOWORD(wp)) {
-        case kStartButton: LaunchSandbox(hwnd); return 0;
-        case kResultsButton: OpenPath(hwnd, Join(g_folder, L"out")); return 0;
+        case kLaunch81Button: LaunchExplorer81(hwnd); return 0;
+        case kLaunchNativeButton: LaunchNativeExplorer(hwnd); return 0;
+        case kStop81Button: StopExplorer81(hwnd, true); return 0;
+        case kFolderButton: OpenPath(hwnd, g_folder); return 0;
         case kReadmeButton: OpenPath(hwnd, Join(g_folder, L"README.md")); return 0;
-        case kExitButton: DestroyWindow(hwnd); return 0;
+        case kCloseButton: SendMessageW(hwnd, WM_CLOSE, 0, 0); return 0;
         }
         break;
     case WM_CTLCOLORSTATIC: {
@@ -217,7 +229,22 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         SetBkColor(dc, RGB(250, 250, 250));
         return reinterpret_cast<LRESULT>(GetStockObject(WHITE_BRUSH));
     }
+    case WM_CLOSE:
+        if (IsTestRunning()) {
+            const int answer = MessageBoxW(hwnd,
+                L"Explorer 8.1 è ancora attivo.\n\n"
+                L"Sì = termina solo Explorer 8.1 e chiudi.\n"
+                L"No = lascia la prova attiva e chiudi l'interfaccia.\n"
+                L"Annulla = torna all'interfaccia.",
+                L"Uscire?", MB_YESNOCANCEL | MB_ICONWARNING | MB_DEFBUTTON1);
+            if (answer == IDCANCEL) return 0;
+            if (answer == IDYES && !StopExplorer81(hwnd, false)) return 0;
+        }
+        DestroyWindow(hwnd);
+        return 0;
     case WM_DESTROY:
+        if (g_testProcess) CloseHandle(g_testProcess);
+        g_testProcess = nullptr;
         if (g_font) { DeleteObject(g_font); g_font = nullptr; }
         PostQuitMessage(0);
         return 0;
@@ -235,6 +262,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     const size_t slash = g_folder.find_last_of(L"\\/");
     if (slash == std::wstring::npos) return 2;
     g_folder.resize(slash);
+    const std::wstring payloadCandidate = Join(g_folder, L"payload");
+    g_payloadFolder = IsFile(Join(payloadCandidate, L"explorer.exe"))
+        ? payloadCandidate : g_folder;
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -246,11 +276,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.lpszClassName = kClassName;
     if (!RegisterClassExW(&wc)) return 3;
 
-    const int width = 610, height = 390;
+    const int width = 620, height = 438;
     const int x = (GetSystemMetrics(SM_CXSCREEN) - width) / 2;
     const int y = (GetSystemMetrics(SM_CYSCREEN) - height) / 2;
     HWND hwnd = CreateWindowExW(0, kClassName,
-        L"Explorer 8.1 — Avvio semplice", WS_OVERLAPPED | WS_CAPTION |
+        L"Explorer 8.1 — scegli quale avviare", WS_OVERLAPPED | WS_CAPTION |
         WS_SYSMENU | WS_MINIMIZEBOX, x, y, width, height, nullptr, nullptr,
         instance, nullptr);
     if (!hwnd) return 4;

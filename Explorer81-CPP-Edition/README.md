@@ -139,11 +139,11 @@ C:\path\to\w64devkit\bin\make.exe SHELL=cmd.exe dist sandbox-payload
 `make all` builds `wrp81.dll` and `settingsyncpolicy.dll`; `dist` builds
 `explorer_wrp.exe` with `pe_patch` and copies a bundle into `dist\`.
 `make SHELL=cmd.exe tests` builds the self-tests. `make SHELL=cmd.exe launcher`
-builds `tools\\explorer81_launcher.exe`, a small Italian GUI which validates the bundle,
-creates the `.wsb` configuration, checks for `WindowsSandbox.exe`, and launches the experiment
-through Windows Sandbox explicitly (without relying on the `.wsb` file association). It does
-not install or launch the 8.1 shell on the host desktop. A supported Windows Sandbox edition
-and feature installation are required.
+builds `tools\\explorer81_launcher.exe`, a small Italian GUI that lets the user launch the
+stock Windows Explorer or the bundled 8.1 Explorer directly. The 8.1 process is launched
+separately; the GUI does not kill the stock Explorer. It also offers a control to close only
+the test process. Direct launch is experimental and can show overlapping taskbars or other
+shell defects; do not use it on a machine where interruption would be costly.
 
 The only warnings emitted by a clean build are two pre-existing
 `-Wmisleading-indentation` notes in the TaskBand2 shim
