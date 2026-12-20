@@ -11,11 +11,8 @@ LDFLAGS := -shared
 
 all: wrp81.dll settingsyncpolicy.dll
 
-wrp81_start_sprite.o: src/wrp81_start_sprite.rc src/win81_start_sprite.png
-	$(WINDRES) -I src -i src/wrp81_start_sprite.rc -O coff -o $@
-
-wrp81.dll: src/dllmain.cpp src/com_hooks.cpp src/com_hooks.h src/apvisual_stub.h src/diagnostic_classes.h src/desktop_probe.h src/desktop_context_probe.h src/win81_start_sprite.png src/wrp81_start_sprite.rc wrp81_start_sprite.o wrp81.def
-	$(CXX) $(CXXFLAGS) $(TRAY_CLOCK_FLAGS) $(LDFLAGS) -o $@ src/dllmain.cpp src/com_hooks.cpp wrp81_start_sprite.o wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32 -luuid
+wrp81.dll: src/dllmain.cpp src/com_hooks.cpp src/com_hooks.h src/apvisual_stub.h src/diagnostic_classes.h src/desktop_probe.h src/desktop_context_probe.h src/start_button_taskbar_recreation.h wrp81.def
+	$(CXX) $(CXXFLAGS) $(TRAY_CLOCK_FLAGS) $(LDFLAGS) -o $@ src/dllmain.cpp src/com_hooks.cpp wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32 -luuid
 
 settingsyncpolicy.dll: src/settingsyncpolicy.cpp settingsyncpolicy.def
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ src/settingsyncpolicy.cpp settingsyncpolicy.def

@@ -9,6 +9,7 @@
 #include "desktop_context_probe.h"
 #include "desktop_probe.h"
 #include "diagnostic_classes.h"
+#include "start_button_taskbar_recreation.h"
 
 #include <cstdio>
 #include <cstddef>
@@ -5350,7 +5351,6 @@ static void Wrp81PaintText(HWND h, COLORREF bg, const wchar_t* text, int px,
     });
 }
 
-static constexpr WORD kWrp81StartSpriteResource = 101;
 static ULONG_PTR g_wrp81GdiplusToken = 0;
 static Gdiplus::Bitmap* g_wrp81StartSprite = nullptr;
 static IStream* g_wrp81StartSpriteStream = nullptr;
@@ -5373,24 +5373,14 @@ static bool Wrp81LoadStartSprite() noexcept {
         Wrp81LogMessage("wrp81: GDI+ startup failed for Win8.1 Start sprite\r\n");
         return false;
     }
-    HMODULE self = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCWSTR>(&Wrp81LoadStartSprite), &self)) {
-        Wrp81LogMessage("wrp81: cannot locate module for Start sprite resource\r\n");
-        return false;
-    }
-    HRSRC resource = FindResourceW(self,
-        MAKEINTRESOURCEW(kWrp81StartSpriteResource), MAKEINTRESOURCEW(10));
-    HGLOBAL loaded = resource ? LoadResource(self, resource) : nullptr;
-    const void* bytes = loaded ? LockResource(loaded) : nullptr;
-    DWORD size = resource ? SizeofResource(self, resource) : 0;
-    if (!bytes || size == 0) {
-        Wrp81LogMessage("wrp81: Win8.1 Start sprite resource missing\r\n");
+    const std::vector<BYTE> bytes =
+        Wrp81DecodeStartPngBase64(kWrp81StartPngBase64);
+    if (bytes.empty() || bytes.size() > 0xFFFFFFFFu) {
+        Wrp81LogMessage("wrp81: Win8.1 Start Base64 decode failed\r\n");
         return false;
     }
     g_wrp81StartSpriteStream = SHCreateMemStream(
-        static_cast<const BYTE*>(bytes), size);
+        bytes.data(), static_cast<UINT>(bytes.size()));
     if (!g_wrp81StartSpriteStream) return false;
     try {
         g_wrp81StartSprite = new Gdiplus::Bitmap(g_wrp81StartSpriteStream, FALSE);

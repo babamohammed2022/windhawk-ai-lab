@@ -1,14 +1,12 @@
-Start button sprite attribution
-===============================
+Start-button asset and rendering attribution
+=============================================
 
-The 50 x 123 RGBA sprite embedded as RCDATA resource 101 in
-win81_start_sprite.png is copied unchanged from the three-frame kStartPngBase64
-asset in the official Windhawk mod:
+The Base64 PNG sprite in start_button_taskbar_recreation.h is the exact, unchanged
+three-frame 50 x 41 Windows 8.1 Start sprite (`kStartPngBase64`) from the official
+Windhawk mod Windows 7/8/8.1 Taskbar Recreation:
 
-  Windows 7/8/8.1/10 Taskbar Recreation
-  https://github.com/ramensoftware/windhawk-mods/blob/main/mods/win81-taskbar-recreation.wh.cpp
+  https://github.com/babamohammed2022/windhawk-mods/blob/patch-95/mods/win81-taskbar-recreation.wh.cpp
 
-The upstream mod declares GPL-3.0-or-later. The sprite is used here at the
-user's explicit request to reuse the Windows 8.1 Start artwork from that mod.
-The frames provide normal, hover, and pressed states; the existing Explorer
-Start HWND is retained and no extra button/window is created.
+The upstream mod declares GPL-3.0-or-later. The adapted Win8.1 Start hover/press,
+fade, tint, gleam and edge-cleanup rendering is also attributed to that mod.
+See Explorer81-CPP-Edition/THIRD_PARTY_NOTICES.md and the project LICENSE.

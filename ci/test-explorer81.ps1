@@ -32,12 +32,9 @@ if ($isLocalCopyForce) {
       Select-Object -First 1
   }
   if (!$compiler) { throw 'Pinned w64devkit g++.exe not found after extraction' }
-  $windres = Join-Path $compiler.Directory.FullName 'windres.exe'
   Push-Location 'Explorer81-CPP-Edition'
   try {
-    & $windres -I src -i src/wrp81_start_sprite.rc -O coff -o wrp81_start_sprite.o
-    if ($LASTEXITCODE -ne 0) { throw "windres failed: $LASTEXITCODE" }
-    & $compiler.FullName -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++ -DWRP81_FORCE_PAINT_TRAY -DWRP81_FORCE_PAINT_TRAY_NO_EMPTY_GLYPHS -shared -o wrp81.dll src/dllmain.cpp src/com_hooks.cpp wrp81_start_sprite.o wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32 -luuid
+    & $compiler.FullName -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++ -DWRP81_FORCE_PAINT_TRAY -DWRP81_FORCE_PAINT_TRAY_NO_EMPTY_GLYPHS -shared -o wrp81.dll src/dllmain.cpp src/com_hooks.cpp wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32 -luuid
     if ($LASTEXITCODE -ne 0) { throw "wrp81.dll build failed: $LASTEXITCODE" }
   }
   finally { Pop-Location }
@@ -325,6 +322,36 @@ if ($isLocalCopyForce) {
       Set-Content -Path (Join-Path $OutDir 'tray-verdict.txt') -Encoding UTF8
     $verificationFailed = $true
   }
+  $startVerdict = 'start-button-verdict=FAIL Start HWND or screenshot missing'
+  $startPixels = 0
+  $shellDumpPath = Join-Path $OutDir 'shell-windows.txt'
+  $trayShotPath = Join-Path $OutDir '03b-tray.png'
+  if ((Test-Path $shellDumpPath) -and (Test-Path $trayShotPath)) {
+    $startDump = Get-Content $shellDumpPath -Raw
+    $startMatch = [regex]::Match($startDump,
+      '\[Start\].*?rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)')
+    if ($startMatch.Success) {
+      $sl = [int]$startMatch.Groups[1].Value; $st = [int]$startMatch.Groups[2].Value
+      $sr = [int]$startMatch.Groups[3].Value; $sb = [int]$startMatch.Groups[4].Value
+      $startBitmap = [Drawing.Bitmap]::FromFile($trayShotPath)
+      try {
+        $sl = [Math]::Max(0, $sl); $st = [Math]::Max(0, $st)
+        $sr = [Math]::Min($startBitmap.Width, $sr); $sb = [Math]::Min($startBitmap.Height, $sb)
+        for ($y = $st; $y -lt $sb; $y++) {
+          for ($x = $sl; $x -lt $sr; $x++) {
+            $pixel = $startBitmap.GetPixel($x, $y)
+            if ($pixel.R -gt 210 -and $pixel.G -gt 210 -and $pixel.B -gt 210) { $startPixels++ }
+          }
+        }
+        if ($startPixels -gt 40) { $startVerdict = 'start-button-verdict=PASS white Start sprite pixels visible' }
+      }
+      finally { $startBitmap.Dispose() }
+    }
+  }
+  @($startVerdict, "start-white-pixels=$startPixels") |
+    Set-Content -Path (Join-Path $OutDir 'start-button-verdict.txt') -Encoding UTF8
+  if ($startVerdict -notmatch 'start-button-verdict=PASS') { $verificationFailed = $true }
+
   $clockFile = Join-Path $OutDir 'clock-verdict.txt'
   $clockText = if (Test-Path $clockFile) { Get-Content $clockFile -Raw } else { '' }
   if ($clockText -match 'clock-verdict=PASS') {
