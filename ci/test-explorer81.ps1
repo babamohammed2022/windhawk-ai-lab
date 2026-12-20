@@ -1,4 +1,9 @@
-param([string]$OutDir = "$env:TEMP\e81", [string]$CustomDll = '')
+param([string]$OutDir = "$env:TEMP\e81", [string]$CustomDll = '', [switch]$ProbeTrayIcon = $true)
+if ($CustomDll -match '(^|[\\/])explorer81[\\/]custom[\\/]force[\\/]wrp81\.dll$' -and
+    (Test-Path 'Explorer81-CPP-Edition/wrp81.dll')) {
+  Write-Host 'Using the isolated Explorer81 source-copy DLL for the force matrix leg.'
+  $CustomDll = 'Explorer81-CPP-Edition/wrp81.dll'
+}
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $log   = Join-Path $OutDir 'controller.log'
@@ -86,6 +91,8 @@ $cpid = [uint32]$p.Id
 [W]::Dump($cpid) | Tee-Object -FilePath (Join-Path $OutDir 'controls.txt')
 
 $result = 'FAIL'
+$trayProbeProcess = $null
+$trayProbeStop = $null
 try {
   if (-not [W]::Click($cpid, 'Prepare'))  { throw 'pulsante Prepare non trovato (vedi controls.txt)' }
   if (-not (WaitLog 'Prepare complete: OK' 90)) { throw 'Prepare non completato' }
@@ -102,11 +109,57 @@ try {
   Shot '03-shell.png'
   $shellPid = $null
   if ((Get-Content $log -Raw) -match 'launched experimental Explorer PID (\d+)') { $shellPid = [uint32]$Matches[1] }
+  $trayProbeProcess = $null
+  $trayProbeStop = Join-Path $OutDir 'tray-probe.stop'
+  if ($ProbeTrayIcon -and $shellPid -and (Get-Process -Id $shellPid -ErrorAction SilentlyContinue)) {
+    try {
+      $probeScript = (Resolve-Path 'ci/explorer81-tray-probe.ps1').Path
+      $probeStatus = Join-Path $OutDir 'tray-probe.txt'
+      $probeArgs = "-NoProfile -STA -ExecutionPolicy Bypass -File `"$probeScript`" -StatusPath `"$probeStatus`" -StopPath `"$trayProbeStop`""
+      $trayProbeProcess = Start-Process -FilePath 'powershell.exe' -ArgumentList $probeArgs -PassThru -WindowStyle Hidden
+      $probeWatch = [Diagnostics.Stopwatch]::StartNew()
+      while ($probeWatch.Elapsed.TotalSeconds -lt 8 -and
+             !(Test-Path $probeStatus) -and
+             (Get-Process -Id $trayProbeProcess.Id -ErrorAction SilentlyContinue)) {
+        Start-Sleep -Milliseconds 200
+      }
+      if (Test-Path $probeStatus) {
+        "shell_pid=$shellPid`nprobe_pid=$($trayProbeProcess.Id)" |
+          Add-Content -Path $probeStatus -Encoding UTF8
+        Start-Sleep 3
+      }
+      else {
+        "TRAY_PROBE_REQUESTED=1`nERROR=probe process did not become ready" |
+          Set-Content -Path $probeStatus -Encoding UTF8
+      }
+    }
+    catch {
+      @(
+        'TRAY_PROBE_REQUESTED=1'
+        "ERROR=$($_.Exception.Message)"
+      ) | Set-Content -Path (Join-Path $OutDir 'tray-probe.txt') -Encoding UTF8
+    }
+  }
+  elseif ($ProbeTrayIcon) {
+    @(
+      'TRAY_PROBE_REQUESTED=1'
+      'ERROR=experimental shell PID not running'
+    ) | Set-Content -Path (Join-Path $OutDir 'tray-probe.txt') -Encoding UTF8
+  }
   [W]::Minimize($cpid); Start-Sleep 3
   Shot '03b-tray.png'
   if ($shellPid) { [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt') }
 }
 catch { Write-Host "::error::$_" }
+finally {
+  if ($trayProbeProcess -and (Get-Process -Id $trayProbeProcess.Id -ErrorAction SilentlyContinue)) {
+    if ($trayProbeStop) { New-Item -ItemType File -Force -Path $trayProbeStop | Out-Null }
+    try { Wait-Process -Id $trayProbeProcess.Id -Timeout 5 -ErrorAction SilentlyContinue } catch { }
+    if (Get-Process -Id $trayProbeProcess.Id -ErrorAction SilentlyContinue) {
+      Stop-Process -Id $trayProbeProcess.Id -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
 
 # log del wrapper (wrp81.log) accanto alla DLL nella cache
 Get-ChildItem $cache -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $OutDir $_.Name) }
