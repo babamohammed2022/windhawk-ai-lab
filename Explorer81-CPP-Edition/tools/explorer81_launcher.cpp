@@ -77,10 +77,12 @@ void ShowError(HWND owner, const wchar_t* message) {
 
 void LaunchSandbox(HWND owner) {
     const std::wstring explorer = Join(g_folder, L"explorer.exe");
+    const std::wstring localMarker = Join(g_folder, L"explorer.exe.local");
     const std::wstring dll = Join(g_folder, L"wrp81.dll");
     const std::wstring sync = Join(g_folder, L"settingsyncpolicy.dll");
     const std::wstring script = Join(g_folder, L"run_wrp81_sandbox.ps1");
-    if (!Exists(explorer) || !Exists(dll) || !Exists(sync) || !Exists(script)) {
+    if (!Exists(explorer) || !Exists(localMarker) || !Exists(dll) ||
+        !Exists(sync) || !Exists(script)) {
         ShowError(owner, L"Mancano uno o più file del pacchetto. Estrai tutto lo ZIP\n"
             L"in una cartella, senza spostare l'EXE da solo.");
         SetStatus(L"Pacchetto incompleto: estrai tutti i file nella stessa cartella.");
@@ -169,7 +171,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         AddControl(hwnd, L"BUTTON", L"Leggi note",
             BS_PUSHBUTTON | WS_TABSTOP, 442, 148, 126, 42, kReadmeButton);
         g_status = AddControl(hwnd, L"STATIC",
-            outputReady ? L"Pronto. Estrai prima l'intero ZIP in una cartella." :
+            outputReady ? L"Pronto. Premi 'Avvia prova isolata' per iniziare." :
                           L"Non riesco a creare la cartella 'out' accanto al pacchetto.",
             SS_LEFT, 30, 218, 538, 58, kStatusLabel);
         AddControl(hwnd, L"BUTTON", L"Chiudi",
