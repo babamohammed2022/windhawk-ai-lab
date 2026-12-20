@@ -1,0 +1,46 @@
+3022c [Worker Window] '' vis=0 rect=0,0,0,0
+20132 [tooltips_class32] '' vis=0 rect=0,0,0,0
+201aa [tooltips_class32] '' vis=0 rect=0,0,0,0
+201ac [tooltips_class32] '' vis=0 rect=0,0,0,0
+201ca [tooltips_class32] '' vis=0 rect=0,0,0,0
+201b8 [tooltips_class32] '' vis=0 rect=0,0,0,0
+20188 [tooltips_class32] '' vis=0 rect=0,0,0,0
+20142 [tooltips_class32] '' vis=0 rect=0,0,0,0
+201a6 [tooltips_class32] '' vis=0 rect=0,0,0,0
+5017e [Shell_TrayWnd] '' vis=1 rect=0,728,1024,768
+  20190 [Start] 'Start' vis=1 rect=0,728,54,768
+  20192 [TrayNotifyWnd] '' vis=1 rect=908,728,1024,768
+    20184 [TrayClockWClass] '' vis=1 rect=945,729,1015,767
+    20182 [TrayShowDesktopButtonWClass] '' vis=1 rect=1015,729,1023,767
+    2017a [TrayInputIndicatorWClass] 'Tray Input Indicator' vis=1 rect=909,729,945,767
+      2017c [Button] '' vis=1 rect=909,729,945,767
+      20140 [Button] '' vis=1 rect=909,729,909,767
+    20176 [SysPager] '' vis=1 rect=909,729,909,729
+      3021e [ToolbarWindow32] 'User Promoted Notification Area' vis=1 rect=909,729,909,729
+    201a8 [ToolbarWindow32] 'System Promoted Notification Area' vis=1 rect=909,729,909,729
+    201ae [Button] '' vis=1 rect=909,729,909,729
+  201a4 [ReBarWindow32] '' vis=1 rect=50,728,908,768
+    201b0 [MSTaskSwWClass] 'Running applications' vis=1 rect=52,728,908,768
+      201b6 [MSTaskListWClass] 'Running applications' vis=1 rect=52,728,908,768
+201ba [TaskListThumbnailWnd] '' vis=0 rect=0,0,0,0
+20124 [WorkerW] '' vis=0 rect=0,0,0,0
+30110 [WorkerW] '' vis=0 rect=0,0,136,39
+20198 [WorkerW] '' vis=0 rect=0,0,136,39
+20194 [WorkerW] '' vis=0 rect=0,0,136,39
+201c8 [tooltips_class32] '' vis=0 rect=0,0,0,0
+2014e [tooltips_class32] '' vis=0 rect=0,0,0,0
+20144 [NotifyIconOverflowWindow] '' vis=0 rect=0,0,16,16
+  2014c [SysLink] '' vis=0 rect=8,8,9,9
+  3015e [ToolbarWindow32] 'Overflow Notification Area' vis=0 rect=8,8,8,8
+2018c [DDEMLEvent] '' vis=0 rect=0,0,0,0
+2016e [DDEMLMom] '' vis=0 rect=0,0,0,0
+20196 [Progman] 'Program Manager' vis=1 rect=0,0,1024,768
+  2018a [SHELLDLL_DefView] '' vis=1 rect=0,0,1024,768
+    20130 [SysListView32] 'FolderView' vis=1 rect=0,0,1024,768
+      20134 [SysHeader32] '' vis=0 rect=0,0,0,0
+201c4 [MSCTFIME UI] 'MSCTFIME UI' vis=0 rect=0,0,0,0
+40180 [IME] 'Default IME' vis=0 rect=0,0,0,0
+2019c [IME] 'Default IME' vis=0 rect=0,0,0,0
+2012c [MSCTFIME UI] 'MSCTFIME UI' vis=0 rect=0,0,0,0
+20170 [IME] 'Default IME' vis=0 rect=0,0,0,0
+
