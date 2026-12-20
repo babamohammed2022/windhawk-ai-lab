@@ -132,6 +132,7 @@ public static class W {
     sb.AppendLine(new string(' ',d*2)+h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"' vis="+(IsWindowVisible(h)?1:0)+" rect="+r.L+","+r.T+","+r.R+","+r.B);
     EnumChildWindows(h,(c,l)=>{ IntPtr par=GetParent(c); if(par==h) Walk(c,d+1,sb); return true;},IntPtr.Zero);}
   [DllImport("user32")] static extern IntPtr GetParent(IntPtr h);
+  [DllImport("user32")] static extern int GetDlgCtrlID(IntPtr h);
   public static string DumpDetail(uint pid){var sb=new StringBuilder();
     EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p); if(p==pid) Walk(h,0,sb); return true;},IntPtr.Zero);
     return sb.ToString();}
@@ -143,9 +144,10 @@ public static class W {
   public static bool ClickTopLevelDialog(string titleRx,string buttonRx){
     bool clicked=false;
     EnumWindows((h,l)=>{if(IsWindowVisible(h)&&System.Text.RegularExpressions.Regex.IsMatch(T(h),titleRx,System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-      EnumChildWindows(h,(c,l2)=>{if(C(c).IndexOf("Button",StringComparison.OrdinalIgnoreCase)>=0&&
-        System.Text.RegularExpressions.Regex.IsMatch(T(c),buttonRx,System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
-          PostMessage(c,0xF5,IntPtr.Zero,IntPtr.Zero);clicked=true;return false;}return true;},IntPtr.Zero);
+      EnumChildWindows(h,(c,l2)=>{if(C(c).IndexOf("Button",StringComparison.OrdinalIgnoreCase)>=0&&GetDlgCtrlID(c)==1){
+          RC r;if(GetWindowRect(c,out r)){SetCursorPos((r.L+r.R)/2,(r.T+r.B)/2);
+            mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);clicked=true;return false;}}
+        return true;},IntPtr.Zero);
       return true;},IntPtr.Zero);
     return clicked;}
   public static string Dump(uint pid){var sb=new StringBuilder();
@@ -391,6 +393,10 @@ try {
       Start-Sleep -Milliseconds 250
       Shot '03d-language-before.png'
 
+      # Recheck for a late-arriving host warning; its modal owner would block both
+      # the tray click and the input-switch COM activation.
+      $systemModalBeforeInput = [W]::ClickTopLevelDialog('^System Properties$', '^OK$')
+      if ($systemModalBeforeInput) { Start-Sleep -Milliseconds 500 }
       # Click the actual Explorer language/input indicator and verify a visible
       # popup separately from merely injecting the mouse event.
       $languageMatch = [regex]::Match($dumpText,
@@ -484,6 +490,7 @@ try {
         }
         @(
           "language-click-injected=$([int]$languageClickOk)"
+          "system-properties-dismissed-before-input=$([int]$systemModalBeforeInput)"
           "language-click-point=$langX,$langY"
           "language-child-button-bmclick=$([int]$languageChildClickOk)"
           "language-open-method=$languageOpenMethod"
