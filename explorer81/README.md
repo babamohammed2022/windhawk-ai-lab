@@ -86,6 +86,14 @@ When that happens:
 3. Confirm the desktop/taskbar return to native Windows Explorer. Do not run
    `taskkill` or edit registry/Winlogon settings manually.
 
+## Current branch payload variant
+
+For the latest language-flyout source build, use `manifest-current.txt` instead of the default
+alpha-3 `manifest.txt`. The controller UI and recovery behaviour are the same; the manifest
+pins the current branch payload, including a statically linked, TLS-patched `wrp81.dll` that
+does not require `libwinpthread-1.dll`. The desktop/taskbar and language-switch limitations
+listed in the current source README still apply.
+
 ## Logs and matching Event Viewer entries
 
 Collect the controller log from:
