@@ -87,7 +87,7 @@ public static class W {
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
   [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extraInfo);
   static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
