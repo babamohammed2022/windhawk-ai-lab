@@ -80,14 +80,6 @@ function WaitLog($rx, $sec) {
 }
 
 $start = Get-Date
-# Test temporaneo della preferenza Windows che disabilita l'overflow automatico
-# delle icone inattive. Salviamo e ripristiniamo il valore HKCU al termine.
-$trayReg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer'
-$oldAutoTray = Get-ItemPropertyValue -Path $trayReg -Name EnableAutoTray -ErrorAction SilentlyContinue
-$hadAutoTray = $null -ne $oldAutoTray
-New-Item -Path $trayReg -Force | Out-Null
-New-ItemProperty -Path $trayReg -Name EnableAutoTray -PropertyType DWord -Value 0 -Force | Out-Null
-"EnableAutoTray=0; original_present=$hadAutoTray; original_value=$oldAutoTray" | Set-Content (Join-Path $OutDir 'tray-policy.txt')
 $env:WRP81_SEH_SELFTEST = '1'   # letto solo dalla build con guardia SEH
 $p = Start-Process $exe -ArgumentList @('--manifest',$man,'--cache',$cache,'--log',$log) -PassThru
 Start-Sleep 5
@@ -112,30 +104,13 @@ try {
   Shot '03-shell.png'
   $shellPid = $null
   if ((Get-Content $log -Raw) -match 'launched experimental Explorer PID (\d+)') { $shellPid = [uint32]$Matches[1] }
-  $trayProbe = $null
   [W]::Minimize($cpid); Start-Sleep 3
   if ($shellPid) {
-    try {
-      # Add one temporary notification icon through the documented WinForms
-      # NotifyIcon/Shell_NotifyIcon path. This tests the shell's existing tray;
-      # it does not create or replace TrayNotifyWnd, SysPager, or the clock.
-      Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-      $trayProbe = New-Object System.Windows.Forms.NotifyIcon
-      $trayProbe.Icon = [System.Drawing.SystemIcons]::Information
-      $trayProbe.Text = 'Explorer8.1 tray probe'
-      $trayProbe.Visible = $true
-      'NotifyIcon.Visible=true; probe icon requested through the native shell API' | Set-Content (Join-Path $OutDir 'tray-probe.txt')
-      Start-Sleep 2
-      'Explorer DLL is responsible for tray layout in this run' | Set-Content (Join-Path $OutDir 'tray-layout-experiment.txt')
-      Start-Sleep 4
-    } catch {
-      ("NotifyIcon probe failed: " + $_.Exception.Message) | Set-Content (Join-Path $OutDir 'tray-probe.txt')
-    }
+    'No probe notification icon added; only the existing shell windows are tested' | Set-Content (Join-Path $OutDir 'tray-layout-experiment.txt')
+    Start-Sleep 4
     [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt')
   }
   Shot '03b-tray.png'
-  if (LogHas 'SHELL_CHILD_EXIT') { 'SHELL_CHILD_EXIT observed after tray probe' | Add-Content (Join-Path $OutDir 'tray-probe.txt') }
-  if ($trayProbe) { $trayProbe.Visible = $false; $trayProbe.Dispose() }
 }
 catch { Write-Host "::error::$_" }
 
@@ -152,11 +127,6 @@ if (Test-Path $w) {
 # Recovery: Restore Native Explorer (sempre, anche dopo un crash)
 [void][W]::Click($cpid, 'Restore')
 Start-Sleep 5
-if ($hadAutoTray) {
-  Set-ItemProperty -Path $trayReg -Name EnableAutoTray -Value $oldAutoTray
-} else {
-  Remove-ItemProperty -Path $trayReg -Name EnableAutoTray -ErrorAction SilentlyContinue
-}
 Shot '04-restored.png'
 
 Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$start} -ErrorAction SilentlyContinue |
