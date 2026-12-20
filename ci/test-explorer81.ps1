@@ -153,6 +153,11 @@ public static class W {
     System.Threading.Thread.Sleep(100); keybd_event(0x5B,0,0x0003,UIntPtr.Zero);
   }
   public static void PressEscape(){ keybd_event(0x1B,0,0,UIntPtr.Zero); keybd_event(0x1B,0,2,UIntPtr.Zero); }
+  public static bool CloseLanguageFlyout(){
+    bool found=false;
+    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&C(h).Equals("WH_Taskbar81LanguageFlyout",StringComparison.OrdinalIgnoreCase)){
+      PostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero);found=true;return false;}return true;},IntPtr.Zero);
+    return found;}
   public static bool ClickInputIndicatorButton(uint pid){
     bool clicked=false;
     EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);
@@ -457,26 +462,34 @@ try {
         $languageHotkeyMatch = $false
         $languageHotkeyPixels = 0
         if ($languageClickVerified) {
-          # Dismiss the click-opened flyout, then exercise the same recreated
-          # flyout independently with Win+Space while keeping Win held for capture.
-          [void][W]::ClickAt(5, 600)
+          # Hide the click-opened instance explicitly, verify it is absent, then
+          # exercise Win+Space as an independent opening path.
+          $languageHotkeyCloseRequested = [W]::CloseLanguageFlyout()
           Start-Sleep -Milliseconds 350
           $languageHotkeyBefore = [W]::DumpVisibleTopLevel()
+          $languageHotkeyWindowClear = $languageHotkeyBefore -notmatch '(?i)WH_Taskbar81LanguageFlyout'
           [void][W]::SetCursorPos(5, 5)
-          [W]::BeginWinSpace()
-          Start-Sleep -Milliseconds 700
-          $languageHotkeyAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
-          Shot '03e-language-hotkey.png'
-          [W]::EndWinKey()
-          Start-Sleep -Milliseconds 200
-          $languageHotkeyMatch = Has-NewLanguagePopup $languageHotkeyBefore $languageHotkeyAfter
-          $languageHotkeyPixels = Count-ChangedPixels `
-            (Join-Path $OutDir '03d-language-before.png') `
-            (Join-Path $OutDir '03e-language-hotkey.png') `
-            ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
-          $languageHotkeyVerified = $languageHotkeyMatch -and ($languageHotkeyPixels -gt 250)
+          if ($languageHotkeyWindowClear) {
+            [W]::BeginWinSpace()
+            Start-Sleep -Milliseconds 700
+            $languageHotkeyAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
+            Shot '03e-language-hotkey.png'
+            [W]::EndWinKey()
+            Start-Sleep -Milliseconds 200
+            $languageHotkeyMatch = Has-NewLanguagePopup $languageHotkeyBefore $languageHotkeyAfter
+            $languageHotkeyPixels = Count-ChangedPixels `
+              (Join-Path $OutDir '03d-language-before.png') `
+              (Join-Path $OutDir '03e-language-hotkey.png') `
+              ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
+            $languageHotkeyVerified = $languageHotkeyMatch -and ($languageHotkeyPixels -gt 250)
+          } else {
+            $languageHotkeyAfter = $languageHotkeyBefore
+            Shot '03e-language-hotkey.png'
+          }
           @(
             "language-hotkey-trigger=Win+Space"
+            "language-hotkey-close-requested=$([int]$languageHotkeyCloseRequested)"
+            "language-hotkey-window-clear-before=$([int]$languageHotkeyWindowClear)"
             "language-hotkey-flyout-window-match=$([int]$languageHotkeyMatch)"
             "language-hotkey-changed-pixels=$languageHotkeyPixels"
             "language-hotkey-observed=$([int]$languageHotkeyVerified)"
