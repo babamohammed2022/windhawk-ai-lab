@@ -53,6 +53,12 @@ public static class Explorer81TrayRectProbe {
   public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")]
   public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+  public static bool ClickPoint(int x, int y) {
+    if (!SetCursorPos(x, y)) return false;
+    mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+    mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+    return true;
+  }
   public static bool ClickOverflowCaret(out Rect clickedRect) {
     clickedRect = new Rect();
     IntPtr tray = FindWindow("Shell_TrayWnd", null);
@@ -78,6 +84,9 @@ public static class Explorer81TrayRectProbe {
 $icon = New-Object System.Windows.Forms.NotifyIcon
 $icon.Icon = [System.Drawing.SystemIcons]::Information
 $icon.Text = 'Explorer81 real tray probe'
+$clickState = [hashtable]::Synchronized(@{ clicked = $false })
+$clickHandler = { $clickState['clicked'] = $true }.GetNewClosure()
+$icon.add_Click($clickHandler)
 try {
   $icon.Visible = $true
   [System.Windows.Forms.Application]::DoEvents()
@@ -133,6 +142,18 @@ try {
   $lines.Add(('SHELL_NOTIFYICON_GETRECT_HRESULT=0x{0:X8}' -f $hr))
   $lines.Add("SHELL_NOTIFYICON_RECT=$($rect.left),$($rect.top),$($rect.right),$($rect.bottom)")
   $lines.Add("TRAY_ICON_RECT_VERIFIED=$([int]$verified)")
+  $callbackReceived = $false
+  if ($verified) {
+    [void][Explorer81TrayRectProbe]::ClickPoint(
+      [int](($rect.left + $rect.right) / 2), [int](($rect.top + $rect.bottom) / 2))
+    $clickDeadline = [DateTime]::UtcNow.AddSeconds(2)
+    do {
+      [System.Windows.Forms.Application]::DoEvents()
+      if ($clickState['clicked']) { $callbackReceived = $true; break }
+      Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $clickDeadline)
+  }
+  $lines.Add("TRAY_ICON_CLICK_CALLBACK=$([int]$callbackReceived)")
   $lines | Set-Content -Path $StatusPath -Encoding UTF8
   while (!(Test-Path $StopPath)) {
     [System.Windows.Forms.Application]::DoEvents()
