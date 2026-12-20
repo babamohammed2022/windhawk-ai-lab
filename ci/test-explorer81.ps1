@@ -161,8 +161,12 @@ try {
       $trayProbe.Visible = $true
       'NotifyIcon.Visible=true; probe icon requested through the native shell API' | Set-Content (Join-Path $OutDir 'tray-probe.txt')
       Start-Sleep 2
-      [W]::ExpandExistingTray() | Set-Content (Join-Path $OutDir 'tray-layout-experiment.txt')
-      Start-Sleep 3
+      $layoutPath = Join-Path $OutDir 'tray-layout-experiment.txt'
+      1..16 | ForEach-Object {
+        [W]::ExpandExistingTray() | Set-Content $layoutPath
+        Start-Sleep -Milliseconds 250
+      }
+      Start-Sleep 1
     } catch {
       ("NotifyIcon probe failed: " + $_.Exception.Message) | Set-Content (Join-Path $OutDir 'tray-probe.txt')
     }
