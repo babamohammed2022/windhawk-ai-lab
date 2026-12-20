@@ -88,6 +88,7 @@ public static class W {
   [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint threadId);
   [DllImport("user32")] static extern IntPtr GetDesktopWindow();
+  [DllImport("user32", EntryPoint="GetPropW", CharSet=CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string name);
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
@@ -151,6 +152,12 @@ public static class W {
     return tid;
   }
   public static ulong KeyboardLayout(uint tid){return unchecked((ulong)GetKeyboardLayout(tid).ToInt64());}
+  public static ulong FlyoutProp(string name){
+    IntPtr value=IntPtr.Zero;
+    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&C(h).Equals("WH_Taskbar81LanguageFlyout",StringComparison.OrdinalIgnoreCase)){
+      value=GetProp(h,name);return false;}return true;},IntPtr.Zero);
+    return unchecked((ulong)value.ToInt64());
+  }
   public static bool ClickLanguageFlyoutRow(int row){
     bool clicked=false;
     EnumWindows((h,l)=>{if(IsWindowVisible(h)&&C(h).Equals("WH_Taskbar81LanguageFlyout",StringComparison.OrdinalIgnoreCase)){
@@ -451,8 +458,16 @@ try {
           }
         }
         $languageClickVerified = $languageFlyoutFound
+        if ($languageClickVerified) {
+          $flyoutTargetThread = [W]::FlyoutProp('Wrp81.LanguageTargetThread')
+          $flyoutInitialLayout = [W]::FlyoutProp('Wrp81.LanguageInitialHKL')
+          if ($flyoutTargetThread -ne 0) { $languageTargetThread = [uint32]$flyoutTargetThread }
+          if ($flyoutInitialLayout -ne 0) { $languageLayoutBefore = [uint64]$flyoutInitialLayout }
+        }
         $languageSelectionClicked = $false
         $languageLayoutAfter = $languageLayoutBefore
+        $languageRequestedLayout = [uint64]0
+        $languageSwitchRequestStatus = [uint64]0
         $languageSwitchVerified = $false
         if ($languageClickVerified -and $languageTargetThread -ne 0) {
           # The implementation orders the target thread's active HKL first;
@@ -462,16 +477,23 @@ try {
           for ($i = 0; $i -lt 50; $i++) {
             Start-Sleep -Milliseconds 100
             $languageLayoutAfter = [W]::KeyboardLayout($languageTargetThread)
-            if ($languageLayoutAfter -ne $languageLayoutBefore) { break }
+            $languageRequestedLayout = [W]::FlyoutProp('Wrp81.LanguageSelectedHKL')
+            $languageSwitchRequestStatus = [W]::FlyoutProp('Wrp81.LanguageSwitchResult')
+            if ($languageSwitchRequestStatus -ne 0 -or
+                $languageLayoutAfter -ne $languageLayoutBefore) { break }
           }
           $languageSwitchVerified = $languageSelectionClicked -and
+            ($languageSwitchRequestStatus -eq 1) -and
+            ($languageLayoutAfter -eq $languageRequestedLayout) -and
             ($languageLayoutAfter -ne $languageLayoutBefore)
           Shot '03f-language-after-switch.png'
           @(
             'language-switch-trigger=flyout-row-2'
             "language-switch-target-thread=$languageTargetThread"
             ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
+            ('language-switch-hkl-requested=0x{0:X16}' -f $languageRequestedLayout)
             ('language-switch-hkl-after=0x{0:X16}' -f $languageLayoutAfter)
+            "language-switch-request-status=$languageSwitchRequestStatus"
             "language-switch-row-clicked=$([int]$languageSelectionClicked)"
             "language-switch-observed=$([int]$languageSwitchVerified)"
           ) | Set-Content -Path (Join-Path $OutDir 'language-switch.txt') -Encoding UTF8
@@ -558,7 +580,9 @@ try {
           "language-click-verified=$([int]$languageClickVerified)"
           "language-switch-row-clicked=$([int]$languageSelectionClicked)"
           ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
+          ('language-switch-hkl-requested=0x{0:X16}' -f $languageRequestedLayout)
           ('language-switch-hkl-after=0x{0:X16}' -f $languageLayoutAfter)
+          "language-switch-request-status=$languageSwitchRequestStatus"
           "language-switch-verified=$([int]$languageSwitchVerified)"
           "language-hotkey-verified=$([int]$languageHotkeyVerified)"
           '--- visible windows before click ---'

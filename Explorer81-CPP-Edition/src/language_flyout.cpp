@@ -313,20 +313,27 @@ static bool RequestLanguageFlyoutLayout(size_t index) {
         return false;
     if (GetKeyboardLayout(tid) == hkl) return true;
 
-    // Match the shell's synchronous input-language request semantics, but cap
-    // the wait so a hung foreground application cannot stall the flyout thread.
-    DWORD_PTR messageResult = 0;
-    if (!SendMessageTimeoutW(target, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)hkl,
-                             SMTO_ABORTIFHUNG | SMTO_BLOCK, 1500,
-                             &messageResult))
+    auto requestTo = [tid, hkl](HWND recipient) {
+        if (!recipient || !IsWindow(recipient)) return false;
+        DWORD_PTR messageResult = 0;
+        if (!SendMessageTimeoutW(recipient, WM_INPUTLANGCHANGEREQUEST, 0,
+                                 (LPARAM)hkl, SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                                 1000, &messageResult))
+            return false;
+        ULONGLONG deadline = GetTickCount64() + 1000;
+        do {
+            if (GetKeyboardLayout(tid) == hkl) return true;
+            Sleep(25);
+        } while (GetTickCount64() < deadline);
         return false;
+    };
 
-    ULONGLONG deadline = GetTickCount64() + 1500;
-    do {
-        if (GetKeyboardLayout(tid) == hkl) return true;
-        Sleep(25);
-    } while (GetTickCount64() < deadline);
-    return false;
+    // The native shell forwards input-switch requests through the focused
+    // window. Some classic controls do not consume this message, so retry on
+    // the owning top-level window before reporting a failed layout change.
+    if (requestTo(target)) return true;
+    HWND root = GetAncestor(target, GA_ROOT);
+    return root != target && requestTo(root);
 }
 
 static int LanguageFlyoutHit(HWND hwnd, POINT point);
@@ -373,7 +380,11 @@ static LRESULT CALLBACK LanguageFlyoutProc(HWND hwnd, UINT message, WPARAM wp, L
             int hit = LanguageFlyoutHit(hwnd, p);
             int count = (int)s->languageFlyoutItems.size();
             if (hit >= 0 && hit < count) {
-                RequestLanguageFlyoutLayout((size_t)hit);
+                SetPropW(hwnd, L"Wrp81.LanguageSelectedHKL",
+                         (HANDLE)s->languageFlyoutItems[(size_t)hit].hkl);
+                BOOL switched = RequestLanguageFlyoutLayout((size_t)hit);
+                SetPropW(hwnd, L"Wrp81.LanguageSwitchResult",
+                         (HANDLE)(ULONG_PTR)(switched ? 1 : 2));
                 HideLanguageFlyout();
             } else if (hit == count) {
                 HideLanguageFlyout();
@@ -466,6 +477,16 @@ static void ShowLanguageFlyout() {
             g_module, nullptr);
         if (!s->languageFlyout) return;
     }
+    SetPropW(s->languageFlyout, L"Wrp81.LanguageTargetWindow",
+             (HANDLE)s->languageFlyoutTarget);
+    SetPropW(s->languageFlyout, L"Wrp81.LanguageTargetThread",
+             (HANDLE)(ULONG_PTR)s->languageFlyoutTargetThread);
+    SetPropW(s->languageFlyout, L"Wrp81.LanguageInitialHKL",
+             (HANDLE)GetKeyboardLayout(s->languageFlyoutTargetThread));
+    SetPropW(s->languageFlyout, L"Wrp81.LanguageSwitchResult",
+             (HANDLE)(ULONG_PTR)0);
+    SetPropW(s->languageFlyout, L"Wrp81.LanguageSelectedHKL",
+             (HANDLE)(ULONG_PTR)0);
     UINT dpi = LanguageFlyoutDpi(s->languageFlyout);
     int width = LanguageFlyoutPx(304, dpi);
     int height = LanguageFlyoutPx(94, dpi) + s->languageFlyoutRows * LanguageFlyoutPx(60, dpi);
