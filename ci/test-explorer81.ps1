@@ -123,6 +123,14 @@ function WaitLog($rx, $sec) {
 }
 
 $start = Get-Date
+# Test temporaneo della preferenza Windows che disabilita l'overflow automatico
+# delle icone inattive. Salviamo e ripristiniamo il valore HKCU al termine.
+$trayReg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer'
+$oldAutoTray = Get-ItemPropertyValue -Path $trayReg -Name EnableAutoTray -ErrorAction SilentlyContinue
+$hadAutoTray = $null -ne $oldAutoTray
+New-Item -Path $trayReg -Force | Out-Null
+New-ItemProperty -Path $trayReg -Name EnableAutoTray -PropertyType DWord -Value 0 -Force | Out-Null
+"EnableAutoTray=0; original_present=$hadAutoTray; original_value=$oldAutoTray" | Set-Content (Join-Path $OutDir 'tray-policy.txt')
 $env:WRP81_SEH_SELFTEST = '1'   # letto solo dalla build con guardia SEH
 $p = Start-Process $exe -ArgumentList @('--manifest',$man,'--cache',$cache,'--log',$log) -PassThru
 Start-Sleep 5
@@ -191,6 +199,11 @@ if (Test-Path $w) {
 # Recovery: Restore Native Explorer (sempre, anche dopo un crash)
 [void][W]::Click($cpid, 'Restore')
 Start-Sleep 5
+if ($hadAutoTray) {
+  Set-ItemProperty -Path $trayReg -Name EnableAutoTray -Value $oldAutoTray
+} else {
+  Remove-ItemProperty -Path $trayReg -Name EnableAutoTray -ErrorAction SilentlyContinue
+}
 Shot '04-restored.png'
 
 Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$start} -ErrorAction SilentlyContinue |
