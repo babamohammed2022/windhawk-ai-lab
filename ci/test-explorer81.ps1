@@ -119,7 +119,7 @@ try {
       $probeArgs = "-NoProfile -STA -ExecutionPolicy Bypass -File `"$probeScript`" -StatusPath `"$probeStatus`" -StopPath `"$trayProbeStop`""
       $trayProbeProcess = Start-Process -FilePath 'powershell.exe' -ArgumentList $probeArgs -PassThru -WindowStyle Hidden
       $probeWatch = [Diagnostics.Stopwatch]::StartNew()
-      while ($probeWatch.Elapsed.TotalSeconds -lt 8 -and
+      while ($probeWatch.Elapsed.TotalSeconds -lt 20 -and
              !(Test-Path $probeStatus) -and
              (Get-Process -Id $trayProbeProcess.Id -ErrorAction SilentlyContinue)) {
         Start-Sleep -Milliseconds 200
