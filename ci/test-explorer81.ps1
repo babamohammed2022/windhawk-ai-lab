@@ -137,10 +137,15 @@ try {
       $startVisible = ([int]$startRect.Groups[3].Value -gt [int]$startRect.Groups[1].Value) -and
                       ([int]$startRect.Groups[4].Value -gt [int]$startRect.Groups[2].Value)
     }
+    $wrapperLog = Join-Path $cache 'wrp81.log'
+    $spriteLoaded = (Test-Path $wrapperLog) -and
+      ((Get-Content $wrapperLog -Raw -ErrorAction SilentlyContinue) -match 'loaded 3-frame Win8.1 Start sprite')
     @("existing_start_hwnd_found=$([bool]$startLine)",
       "visible_with_nonzero_bounds=$startVisible",
+      "taskbar_recreation_sprite_loaded=$spriteLoaded",
       "start_window=$startLine") | Set-Content (Join-Path $OutDir 'start-button.txt')
     if (-not $startVisible) { throw 'pulsante Start esistente non visibile o senza dimensioni (vedi start-button.txt)' }
+    if (-not $spriteLoaded) { throw 'sprite Start 8.1 da Taskbar Recreation non caricato (vedi start-button.txt e wrp81.log)' }
     $beforeCount = 0
     [regex]::Matches($before, 'tbcount=(\d+)') | ForEach-Object { $beforeCount += [int]$_.Groups[1].Value }
     $probeAdded = $false
