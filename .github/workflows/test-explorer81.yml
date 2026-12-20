@@ -14,6 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
+        variant: [orig-build, trayfix]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -33,13 +34,15 @@ jobs:
 
       - name: Test controller + shell sperimentale
         shell: pwsh
-        run: ./ci/test-explorer81.ps1 -OutDir "$env:RUNNER_TEMP\e81"
+        run: |
+          $dll = if ("${{ matrix.variant }}" -eq "orig-build") { "explorer81/custom/orig/wrp81.dll" } else { "explorer81/custom/trayfix/wrp81.dll" }
+          ./ci/test-explorer81.ps1 -OutDir "$env:RUNNER_TEMP\e81" -CustomDll $dll
 
       - name: Upload risultati
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: explorer81-${{ matrix.os }}
+          name: explorer81-${{ matrix.os }}-${{ matrix.variant }}
           path: ${{ runner.temp }}/e81/*
           retention-days: 14
 
@@ -55,6 +58,6 @@ jobs:
           git config user.name "explorer81-ci[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Risultati ${{ matrix.os }} per ${{ github.sha }}"
-          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "pub:ci-results-explorer81-${{ matrix.os }}"
+          git commit -m "Risultati ${{ matrix.os }} ${{ matrix.variant }} per ${{ github.sha }}"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "pub:ci-results-explorer81-${{ matrix.os }}-${{ matrix.variant }}"
           Pop-Location

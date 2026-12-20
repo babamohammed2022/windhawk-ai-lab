@@ -1,10 +1,22 @@
-param([string]$OutDir = "$env:TEMP\e81")
+param([string]$OutDir = "$env:TEMP\e81", [string]$CustomDll = '')
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $log   = Join-Path $OutDir 'controller.log'
 $cache = Join-Path $OutDir 'cache'
 $exe   = (Resolve-Path 'explorer81/explorer81_controller.exe').Path
 $man   = (Resolve-Path 'explorer81/manifest.txt').Path
+if ($CustomDll) {
+  # manifest con wrp81.dll sostituita da una build propria (il controller verifica size + SHA-256)
+  $d   = (Resolve-Path $CustomDll).Path
+  $sz  = (Get-Item $d).Length
+  $sha = (Get-FileHash $d -Algorithm SHA256).Hash.ToLower()
+  $rel = $CustomDll -replace '\\','/'
+  $url = "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_SHA/$rel"
+  $lines = Get-Content $man | ForEach-Object { if ($_ -match '\swrp81\.dll$') { "$sz $sha $url wrp81.dll" } else { $_ } }
+  $man = Join-Path $OutDir 'manifest-custom.txt'
+  $lines | Set-Content $man
+  Write-Host "Manifest custom: wrp81.dll size=$sz sha=$sha"
+}
 
 Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;

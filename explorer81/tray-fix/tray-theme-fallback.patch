@@ -1,0 +1,92 @@
+diff --git a/src/dllmain.cpp b/src/dllmain.cpp
+index 8b5b4c6..a33a0e5 100644
+--- a/src/dllmain.cpp
++++ b/src/dllmain.cpp
+@@ -4925,13 +4925,59 @@ static Fn Wrp81ResolveUxtheme(Fn* slot, LPCSTR name) noexcept {
+     return *slot;
+ }
+ 
++// ---- Tray/clock theme fallback --------------------------------------------
++// On Windows 10/11 hosts uxtheme can answer OpenThemeData(L"TrayNotify") and
++// OpenThemeData(L"Clock") with NULL / ERROR_NOT_FOUND (0x80070490) after an
++// earlier call for the same class succeeded (for example once the taskbar
++// switches to its composited variant). explorer 8.1 then paints the tray and
++// the clock without a theme: white block, invisible clock text. Keep one spare
++// handle per class from the first successful open and hand it back when a later
++// open of the same class fails. CloseThemeData on a spare handle is ignored.
++static HTHEME g_wrp81SpareTheme[2] = {nullptr, nullptr};  // 0=TrayNotify 1=Clock
++
++static int Wrp81SpareThemeSlot(LPCWSTR classList) noexcept {
++    if (classList == nullptr) {
++        return -1;
++    }
++    if (_wcsicmp(classList, L"TrayNotify") == 0) {
++        return 0;
++    }
++    if (_wcsicmp(classList, L"Clock") == 0) {
++        return 1;
++    }
++    return -1;
++}
++
++static bool Wrp81IsSpareTheme(HTHEME hTheme) noexcept {
++    return hTheme != nullptr &&
++        (hTheme == g_wrp81SpareTheme[0] || hTheme == g_wrp81SpareTheme[1]);
++}
++
+ static HTHEME WINAPI Hooked_OpenThemeData(HWND hwnd, LPCWSTR classList)
+     noexcept {
+     const DWORD entryError = GetLastError();
+     OpenThemeDataFn real = Wrp81ResolveUxtheme(&g_realOpenThemeData,
+         "OpenThemeData");
+-    const HTHEME result = real != nullptr ? real(hwnd, classList) : nullptr;
+-    const DWORD error = GetLastError();
++    HTHEME result = real != nullptr ? real(hwnd, classList) : nullptr;
++    DWORD error = GetLastError();
++    const char* spareNote = "";
++    const int spareSlot = Wrp81SpareThemeSlot(classList);
++    if (spareSlot >= 0 && real != nullptr) {
++        if (result != nullptr) {
++            if (g_wrp81SpareTheme[spareSlot] == nullptr) {
++                // Take an independent reference that explorer never closes.
++                HTHEME spare = real(hwnd, classList);
++                if (spare != nullptr) {
++                    g_wrp81SpareTheme[spareSlot] = spare;
++                    spareNote = " spare=stored";
++                }
++            }
++        } else if (g_wrp81SpareTheme[spareSlot] != nullptr) {
++            result = g_wrp81SpareTheme[spareSlot];
++            error = 0;
++            spareNote = " shim=spare-theme-fallback";
++        }
++    }
+     Wrp81ThemeClassRecord(result, classList);
+     char caller[160] = {0};
+     DescribeLifecycleCaller(
+@@ -4942,10 +4988,10 @@ static HTHEME WINAPI Hooked_OpenThemeData(HWND hwnd, LPCWSTR classList)
+     char line[448] = {0};
+     std::snprintf(line, sizeof(line),
+         "wrp81: theme OpenThemeData class=%s hwnd=%p -> hTheme=%p caller=%s "
+-        "err=%lu\r\n",
++        "err=%lu%s\r\n",
+         narrowClass, reinterpret_cast<void*>(hwnd),
+         reinterpret_cast<void*>(result), caller,
+-        static_cast<unsigned long>(error));
++        static_cast<unsigned long>(error), spareNote);
+     Wrp81LogMessage(line);
+     SetLastError(entryError);
+     return result;
+@@ -5191,6 +5237,12 @@ static VOID WINAPI Hooked_CloseThemeData(HTHEME hTheme) noexcept {
+     const DWORD entryError = GetLastError();
+     CloseThemeDataFn real = Wrp81ResolveUxtheme(&g_realCloseThemeData,
+         "CloseThemeData");
++    if (Wrp81IsSpareTheme(hTheme)) {
++        // Tray/clock spare handle: keep it alive for later fallbacks.
++        Wrp81LogMessage("wrp81: theme CloseThemeData spare-theme close ignored\r\n");
++        SetLastError(entryError);
++        return;
++    }
+     if (real != nullptr) {
+         real(hTheme);
+     }
