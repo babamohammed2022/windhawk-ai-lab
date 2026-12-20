@@ -130,9 +130,12 @@ public static class W {
   public static bool ClickInputIndicatorButton(uint pid){
     bool clicked=false;
     EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);
-      if(p==pid&&C(h).Equals("TrayInputIndicatorWClass",StringComparison.OrdinalIgnoreCase)){
-        EnumChildWindows(h,(c,l2)=>{if(C(c).Equals("Button",StringComparison.OrdinalIgnoreCase)&&IsWindowVisible(c)){
-          PostMessage(c,0xF5,IntPtr.Zero,IntPtr.Zero);clicked=true;return false;}return true;},IntPtr.Zero);}
+      if(p==pid){
+        EnumChildWindows(h,(parent,l1)=>{
+          if(C(parent).Equals("TrayInputIndicatorWClass",StringComparison.OrdinalIgnoreCase)){
+            EnumChildWindows(parent,(c,l2)=>{if(C(c).Equals("Button",StringComparison.OrdinalIgnoreCase)&&IsWindowVisible(c)){
+              PostMessage(c,0xF5,IntPtr.Zero,IntPtr.Zero);clicked=true;return false;}return true;},IntPtr.Zero);}
+          return true;},IntPtr.Zero);}
       return true;},IntPtr.Zero);
     return clicked;}
   public static string DumpVisibleTopLevel(){var sb=new StringBuilder();
@@ -174,6 +177,14 @@ function Count-ChangedPixels($beforePath, $afterPath, $left, $top, $right, $bott
   finally { $before.Dispose(); $after.Dispose() }
   return $count
 }
+function Has-NewLanguagePopup($beforeWindows, $afterWindows) {
+  $beforeLines = @($beforeWindows -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+  foreach ($line in ($afterWindows -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+    if ($line -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass|Windows.UI.Core.CoreWindow)' -and
+        $line -notin $beforeLines) { return $true }
+  }
+  return $false
+}
 
 $start = Get-Date
 $env:WRP81_SEH_SELFTEST = '1'   # letto solo dalla build con guardia SEH
@@ -186,7 +197,9 @@ if ($isLocalCopyForce) {
 $list = New-WinUserLanguageList -Language 'en-US'
 $list.Add('en-GB')
 Set-WinUserLanguageList -LanguageList $list -Force
+Set-WinDefaultInputMethodOverride -InputTip '0809:00000809'
 Get-WinUserLanguageList | ForEach-Object { "$($_.LanguageTag): $($_.InputMethodTips -join ',')" }
+"default-input-method: $((Get-WinDefaultInputMethodOverride).InputMethodTip)"
 '@ | Set-Content -Path $languageSetupScript -Encoding UTF8
   $windowsPowerShell = Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe'
   $languageOutput = & $windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File $languageSetupScript 2>&1
@@ -344,8 +357,8 @@ try {
         $languagePixels = Count-ChangedPixels `
           (Join-Path $OutDir '03d-language-before.png') `
           (Join-Path $OutDir '03d-language-flyout.png') `
-          ($langLeft - 300) ($langTop - 360) ($langRight + 80) ($langTop + 10)
-        $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
+          ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
+        $languageWindowMatch = Has-NewLanguagePopup $languageBefore $languageAfter
         $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
         $languageOpenMethod = 'indicator-click'
         $languageChildClickOk = $false
@@ -362,8 +375,8 @@ try {
             $languagePixels = Count-ChangedPixels `
               (Join-Path $OutDir '03d-language-before.png') `
               (Join-Path $OutDir '03d-language-flyout.png') `
-              ($langLeft - 300) ($langTop - 360) ($langRight + 80) ($langTop + 10)
-            $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
+              ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
+            $languageWindowMatch = Has-NewLanguagePopup $languageBefore $languageAfter
             $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
             $languageOpenMethod = 'tray indicator child BM_CLICK'
           }
@@ -379,8 +392,8 @@ try {
           $languagePixels = Count-ChangedPixels `
             (Join-Path $OutDir '03d-language-before.png') `
             (Join-Path $OutDir '03d-language-flyout.png') `
-            ($langLeft - 300) ($langTop - 360) ($langRight + 80) ($langTop + 10)
-          $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
+            ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
+          $languageWindowMatch = Has-NewLanguagePopup $languageBefore $languageAfter
           $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
           $languageOpenMethod = 'Win+Space fallback after indicator click'
         }
