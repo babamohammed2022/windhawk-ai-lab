@@ -10,8 +10,8 @@ LDFLAGS := -shared
 
 all: wrp81.dll settingsyncpolicy.dll
 
-wrp81.dll: src/dllmain.cpp src/com_hooks.cpp src/com_hooks.h src/apvisual_stub.h src/diagnostic_classes.h src/desktop_probe.h src/desktop_context_probe.h src/start_button_taskbar_recreation.h wrp81.def
-	$(CXX) $(CXXFLAGS) $(TRAY_CLOCK_FLAGS) $(LDFLAGS) -o $@ src/dllmain.cpp src/com_hooks.cpp wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32 -luuid
+wrp81.dll: src/dllmain.cpp src/language_flyout.cpp src/language_flyout.h src/com_hooks.cpp src/com_hooks.h src/apvisual_stub.h src/diagnostic_classes.h src/desktop_probe.h src/desktop_context_probe.h src/start_button_taskbar_recreation.h wrp81.def
+	$(CXX) $(CXXFLAGS) $(TRAY_CLOCK_FLAGS) $(LDFLAGS) -o $@ src/dllmain.cpp src/language_flyout.cpp src/com_hooks.cpp wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lshell32 -ladvapi32 -lole32 -luuid
 
 settingsyncpolicy.dll: src/settingsyncpolicy.cpp settingsyncpolicy.def
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ src/settingsyncpolicy.cpp settingsyncpolicy.def

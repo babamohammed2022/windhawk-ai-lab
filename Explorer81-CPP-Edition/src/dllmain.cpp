@@ -9,6 +9,7 @@
 #include "desktop_context_probe.h"
 #include "desktop_probe.h"
 #include "diagnostic_classes.h"
+#include "language_flyout.h"
 #include "start_button_taskbar_recreation.h"
 
 #include <cstdio>
@@ -5797,6 +5798,7 @@ static void Wrp81StartForcePaint() noexcept {
     if (InterlockedCompareExchange(&g_wrp81ForcePaintStarted, 1, 0) != 0) {
         return;
     }
+    Wrp81StartLanguageFlyout();
     HANDLE t = CreateThread(nullptr, 0, Wrp81ForcePaintThread, nullptr, 0, nullptr);
     if (t != nullptr) {
         CloseHandle(t);
