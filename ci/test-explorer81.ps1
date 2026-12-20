@@ -136,12 +136,14 @@ public static class W {
     if(!SetCursorPos(x,y))return false;
     mouse_event(0x0002,0,0,0,UIntPtr.Zero); mouse_event(0x0004,0,0,0,UIntPtr.Zero); return true;}
   public static void BeginWinSpace(){
-    keybd_event(0x5B,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(80);
-    keybd_event(0x20,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(80);
-    keybd_event(0x20,0,2,UIntPtr.Zero);
+    // VK_LWIN is an extended key; omitting KEYEVENTF_EXTENDEDKEY can cause
+    // keybd_event to be ignored by the shell hotkey dispatcher.
+    keybd_event(0x5B,0,0x0001,UIntPtr.Zero); System.Threading.Thread.Sleep(100);
+    keybd_event(0x20,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(100);
+    keybd_event(0x20,0,0x0002,UIntPtr.Zero);
   }
   public static void EndWinKey(){
-    System.Threading.Thread.Sleep(80); keybd_event(0x5B,0,2,UIntPtr.Zero);
+    System.Threading.Thread.Sleep(100); keybd_event(0x5B,0,0x0003,UIntPtr.Zero);
   }
   public static void PressEscape(){ keybd_event(0x1B,0,0,UIntPtr.Zero); keybd_event(0x1B,0,2,UIntPtr.Zero); }
   public static bool ClickInputIndicatorButton(uint pid){
