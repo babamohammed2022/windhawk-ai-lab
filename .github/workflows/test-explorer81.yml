@@ -3,7 +3,7 @@ name: Explorer8.1 shell test
 on:
   workflow_dispatch:
   push:
-    paths: ['explorer81/**', 'ci/test-explorer81.ps1', '.github/workflows/test-explorer81.yml']
+    paths: ['explorer81/**', 'ci/test-explorer81.ps1', 'ci/TrayIconProbe.cs', '.github/workflows/test-explorer81.yml']
 
 permissions:
   contents: write
