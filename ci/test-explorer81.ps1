@@ -90,7 +90,7 @@ public static class W {
   [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
   [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extraInfo);
-  [DllImport("user32.dll", EntryPoint="LoadKeyboardLayoutW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)] static extern IntPtr LoadKeyboardLayoutW(string id, uint flags);
+  [DllImport("user32.dll", EntryPoint="LoadKeyboardLayoutW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)] public static extern IntPtr LoadKeyboardLayoutW(string id, uint flags);
   static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
   static string C(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,256);return s.ToString();}
   static List<IntPtr> All(uint pid){
