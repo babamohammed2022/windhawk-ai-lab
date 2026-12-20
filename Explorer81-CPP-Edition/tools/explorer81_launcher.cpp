@@ -121,12 +121,30 @@ void LaunchSandbox(HWND owner) {
         return;
     }
 
-    const HINSTANCE result = ShellExecuteW(owner, L"open", wsb.c_str(),
-        nullptr, g_folder.c_str(), SW_SHOWNORMAL);
+    wchar_t systemDirectory[MAX_PATH]{};
+    const UINT systemLength = GetSystemDirectoryW(systemDirectory, MAX_PATH);
+    if (!systemLength || systemLength >= MAX_PATH) {
+        ShowError(owner, L"Non riesco a individuare la cartella di sistema di Windows.");
+        return;
+    }
+    const std::wstring sandboxExe = Join(systemDirectory, L"WindowsSandbox.exe");
+    if (!Exists(sandboxExe)) {
+        ShowError(owner,
+            L"Windows Sandbox non è installata o attiva su questo PC.\n\n"
+            L"Serve Windows 10 (versione 1903 o successiva) o Windows 11, "
+            L"un'edizione supportata e la funzionalità Windows Sandbox abilitata.\n\n"
+            L"Windows 7 e Windows Home non supportano Windows Sandbox. "
+            L"Chiudi questa finestra: non scegliere un'app per aprire il file .wsb.");
+        SetStatus(L"Windows Sandbox non trovata. La prova non è stata avviata.");
+        return;
+    }
+    const std::wstring parameters = L"\"" + wsb + L"\"";
+    const HINSTANCE result = ShellExecuteW(owner, L"open", sandboxExe.c_str(),
+        parameters.c_str(), g_folder.c_str(), SW_SHOWNORMAL);
     if (reinterpret_cast<INT_PTR>(result) <= 32) {
-        ShowError(owner, L"Windows non è riuscito ad aprire Windows Sandbox.\n\n"
-            L"Verifica che Windows Sandbox sia disponibile e attiva, poi riprova.");
-        SetStatus(L"Avvio non riuscito. Controlla che Windows Sandbox sia attiva.");
+        ShowError(owner, L"Windows Sandbox è presente ma non si è avviata.\n\n"
+            L"Verifica che la funzionalità sia abilitata e che la virtualizzazione sia attiva.");
+        SetStatus(L"Avvio non riuscito. Controlla Windows Sandbox e la virtualizzazione.");
         return;
     }
     SetStatus(L"Sandbox avviata. La shell sperimentale gira nel guest, non sul desktop host.\n"
