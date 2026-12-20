@@ -132,7 +132,9 @@ try {
     [regex]::Matches($before, 'tbcount=(\d+)') | ForEach-Object { $beforeCount += [int]$_.Groups[1].Value }
     $probeAdded = $false
     try {
+      [TrayIconProbe]::EnumerateTrayItems() | Set-Content (Join-Path $OutDir 'tray-notify-items-before.txt')
       $probeAdded = [TrayIconProbe]::Add($cpid)
+      [TrayIconProbe]::EnumerateTrayItems() | Set-Content (Join-Path $OutDir 'tray-notify-items-after.txt')
       Start-Sleep 4
       $after = [W]::DumpDetail($shellPid)
       $after | Out-File (Join-Path $OutDir 'shell-windows.txt')

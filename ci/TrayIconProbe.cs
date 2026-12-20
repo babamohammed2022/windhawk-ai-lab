@@ -2,6 +2,55 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+public struct TrayNotifyItem
+{
+    [MarshalAs(UnmanagedType.LPWStr)] public string exeName;
+    [MarshalAs(UnmanagedType.LPWStr)] public string tip;
+    public IntPtr icon;
+    public IntPtr hwnd;
+    public uint preference;
+    public uint id;
+    public Guid guid;
+}
+
+[ComVisible(true), Guid("D782CCBA-AFB0-43F1-94DB-FDA3779EACCB"),
+ InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ITrayNotificationCallback
+{
+    [PreserveSig] int Notify(uint eventId, ref TrayNotifyItem item);
+}
+
+[ComImport, Guid("D133CE13-3537-48BA-93A7-AFCD5D2053B4"),
+ InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+public interface ITrayNotifyWin8
+{
+    [PreserveSig] int RegisterCallback(
+        [MarshalAs(UnmanagedType.Interface)] ITrayNotificationCallback callback,
+        out uint cookie);
+    [PreserveSig] int UnregisterCallback(ref uint cookie);
+    [PreserveSig] int SetPreference(ref TrayNotifyItem item);
+    [PreserveSig] int EnableAutoTray([MarshalAs(UnmanagedType.Bool)] bool enabled);
+    [PreserveSig] int DoAction([MarshalAs(UnmanagedType.Bool)] bool enabled);
+}
+
+[ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+public sealed class TrayNotificationCollector : ITrayNotificationCallback
+{
+    private readonly StringBuilder items = new StringBuilder();
+    public int Notify(uint eventId, ref TrayNotifyItem item)
+    {
+        string exe = (item.exeName ?? String.Empty).Replace("\r", " ").Replace("\n", " ");
+        string tip = (item.tip ?? String.Empty).Replace("\r", " ").Replace("\n", " ");
+        items.AppendLine(String.Format(
+            "event={0} exe={1} id={2} hwnd=0x{3:X} pref={4} icon=0x{5:X} guid={6} tip={7}",
+            eventId, exe, item.id, item.hwnd.ToInt64(), item.preference,
+            item.icon.ToInt64(), item.guid, tip));
+        return 0;
+    }
+    public string Items { get { return items.ToString(); } }
+}
+
 // Temporary CI-only icon registration. This creates no child windows or tray controls;
 // it asks the active Explorer shell to display one system-supplied test glyph, then removes it.
 public static class TrayIconProbe
@@ -96,6 +145,42 @@ public static class TrayIconProbe
         lastStatus += String.Format("; DELETE={0} last-error={1}", ok, error);
         owner = IntPtr.Zero;
         return ok;
+    }
+
+    public static string EnumerateTrayItems()
+    {
+        object instance = null;
+        try
+        {
+            Type trayType = Type.GetTypeFromCLSID(
+                new Guid("25DEAD04-1EAC-4911-9E3A-AD0A4AB560FD"), false);
+            if (trayType == null) return "ACTIVATION=NO_CLASS_REGISTERED";
+            instance = Activator.CreateInstance(trayType);
+            ITrayNotifyWin8 tray = instance as ITrayNotifyWin8;
+            if (tray == null) return "ACTIVATION=OK IID_ITrayNotifyWin8=E_NOINTERFACE";
+            TrayNotificationCollector callback = new TrayNotificationCollector();
+            uint cookie = 0;
+            int registerHr = tray.RegisterCallback(callback, out cookie);
+            int unregisterHr = tray.UnregisterCallback(ref cookie);
+            return String.Format(
+                "ACTIVATION=OK register=0x{0:X8} unregister=0x{1:X8} cookie={2}\n{3}",
+                unchecked((uint)registerHr), unchecked((uint)unregisterHr),
+                cookie, callback.Items);
+        }
+        catch (COMException ex)
+        {
+            return String.Format("COM_EXCEPTION=0x{0:X8} {1}",
+                unchecked((uint)ex.ErrorCode), ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return "EXCEPTION=" + ex.GetType().FullName + " " + ex.Message;
+        }
+        finally
+        {
+            if (instance != null && Marshal.IsComObject(instance))
+                Marshal.ReleaseComObject(instance);
+        }
     }
 
     public static string Status { get { return lastStatus; } }
