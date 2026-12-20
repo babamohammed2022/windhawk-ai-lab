@@ -344,8 +344,12 @@ bool PatchImports(const char* exePath, const char* outPath) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::strcmp(argv[1], "--tls-only") == 0) {
+        return PatchTls(argv[2]) ? 0 : 1;
+    }
     if (argc != 4) {
         std::printf("usage: pe_patch.exe wrp81.dll explorer.exe explorer_wrp.exe\n");
+        std::printf("       pe_patch.exe --tls-only wrp81.dll\n");
         return 2;
     }
     if (!PatchTls(argv[1])) {

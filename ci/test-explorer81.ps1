@@ -38,8 +38,17 @@ if ($isLocalCopyForce) {
     if ($LASTEXITCODE -ne 0) { throw "wrp81.dll build failed: $LASTEXITCODE" }
   }
   finally { Pop-Location }
+  # The built DLL's linker TLS directory contains only MinGW's CRT callbacks.
+  # Point it at the exported Wrp81TlsCallbacks array so the FailObsoleteShellAPIs
+  # compatibility atom is created before SHUNIMPL.DLL initializes Explorer.
+  $patcher = Join-Path $OutDir 'pe_patch.exe'
+  & $compiler.FullName -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++ `
+    -o $patcher 'Explorer81-CPP-Edition/tools/pe_patch.cpp'
+  if ($LASTEXITCODE -ne 0) { throw "pe_patch.exe build failed: $LASTEXITCODE" }
+  & $patcher --tls-only (Resolve-Path 'Explorer81-CPP-Edition/wrp81.dll').Path
+  if ($LASTEXITCODE -ne 0) { throw "wrp81.dll TLS callback patch failed: $LASTEXITCODE" }
   Copy-Item 'Explorer81-CPP-Edition/wrp81.dll' (Join-Path $OutDir 'wrp81-built.dll') -Force
-  Write-Host "Built source-copy wrp81.dll with $($compiler.FullName)"
+  Write-Host "Built and TLS-patched source-copy wrp81.dll with $($compiler.FullName)"
 }
 $log   = Join-Path $OutDir 'controller.log'
 $cache = Join-Path $OutDir 'cache'
