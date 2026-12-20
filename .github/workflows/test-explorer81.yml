@@ -5,6 +5,9 @@ on:
   push:
     paths: ['explorer81/**', 'ci/test-explorer81.ps1', '.github/workflows/test-explorer81.yml']
 
+permissions:
+  contents: write
+
 jobs:
   test:
     strategy:
@@ -39,3 +42,19 @@ jobs:
           name: explorer81-${{ matrix.os }}
           path: ${{ runner.temp }}/e81/*
           retention-days: 14
+
+      - name: Pubblica risultati su branch ci-results-explorer81-<os>
+        if: always()
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP "pub"
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\e81\*" $work -Recurse -Force -Exclude cache
+          Push-Location $work
+          git init -b pub
+          git config user.name "explorer81-ci[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Risultati ${{ matrix.os }} per ${{ github.sha }}"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" "pub:ci-results-explorer81-${{ matrix.os }}"
+          Pop-Location
