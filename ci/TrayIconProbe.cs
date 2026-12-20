@@ -28,7 +28,7 @@ public interface ITrayNotifyWin8
     [PreserveSig] int RegisterCallback(
         [MarshalAs(UnmanagedType.Interface)] ITrayNotificationCallback callback,
         out uint cookie);
-    [PreserveSig] int UnregisterCallback(ref uint cookie);
+    [PreserveSig] int UnregisterCallback(uint cookie);
     [PreserveSig] int SetPreference(ref TrayNotifyItem item);
     [PreserveSig] int EnableAutoTray([MarshalAs(UnmanagedType.Bool)] bool enabled);
     [PreserveSig] int DoAction([MarshalAs(UnmanagedType.Bool)] bool enabled);
@@ -161,7 +161,7 @@ public static class TrayIconProbe
             TrayNotificationCollector callback = new TrayNotificationCollector();
             uint cookie = 0;
             int registerHr = tray.RegisterCallback(callback, out cookie);
-            int unregisterHr = tray.UnregisterCallback(ref cookie);
+            int unregisterHr = tray.UnregisterCallback(cookie);
             return String.Format(
                 "ACTIVATION=OK register=0x{0:X8} unregister=0x{1:X8} cookie={2}\n{3}",
                 unchecked((uint)registerHr), unchecked((uint)unregisterHr),
