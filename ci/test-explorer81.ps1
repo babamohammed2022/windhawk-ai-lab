@@ -315,7 +315,9 @@ try {
 
       # Dismiss the clock popup before testing the separate input-language
       # indicator; otherwise its overlay can obscure the language-switch result.
-      [W]::PressEscape()
+      # Click an exposed desktop patch to dismiss any still-open clock flyout;
+      # this works even when the hosted runner has no foreground keyboard focus.
+      [void][W]::ClickAt(5, 600)
       Start-Sleep -Milliseconds 500
       [void][W]::SetCursorPos(5, 5)
       Start-Sleep -Milliseconds 250
