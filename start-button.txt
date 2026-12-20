@@ -1,0 +1,4 @@
+existing_start_hwnd_found=True
+visible_with_nonzero_bounds=True
+taskbar_recreation_sprite_loaded=True
+start_window=  601ee [Start] 'Start' vis=1 rect=0,728,54,768

@@ -1,0 +1,4 @@
+EnableAutoTray_before=
+EnableAutoTray_during=0
+EnableAutoTray_after_restore=
+original_value_restored=True

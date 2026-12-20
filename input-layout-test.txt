@@ -1,0 +1,5 @@
+temporary_italian_layout_added=True
+added_value_name=2
+existing_layouts=00000409
+user_language_list_configured=False
+user_language_list_note=Cannot marshal 'parameter #2': Invalid managed/unmanaged type combination.

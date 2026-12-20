@@ -1,0 +1,1 @@
+ADD=True pid=7240 hwnd=0x201BE nid-size=976 icon=0x10033 last-error=0; DELETE=True last-error=0

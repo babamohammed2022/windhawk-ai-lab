@@ -1,0 +1,2 @@
+input_indicator_clicked=True
+second_layout_added=True

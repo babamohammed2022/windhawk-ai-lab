@@ -1,0 +1,2 @@
+ACTIVATION=OK register=0x00000000 unregister=0x00000000 cookie=1
+
