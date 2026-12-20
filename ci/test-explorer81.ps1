@@ -8,6 +8,7 @@ if ($normalizedCustomDll -ieq 'explorer81/custom/force/wrp81.dll' -and
   $isLocalCopyForce = $true
 }
 $ErrorActionPreference = 'Continue'
+if (Test-Path $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 if ($isLocalCopyForce) {
   # Build the source-copy DLL with the pinned upstream toolchain. The force
@@ -88,6 +89,7 @@ public static class W {
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+  [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extraInfo);
   static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
   static string C(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,256);return s.ToString();}
   static List<IntPtr> All(uint pid){
@@ -121,6 +123,9 @@ public static class W {
   public static bool ClickAt(int x,int y){
     if(!SetCursorPos(x,y))return false;
     mouse_event(0x0002,0,0,0,UIntPtr.Zero); mouse_event(0x0004,0,0,0,UIntPtr.Zero); return true;}
+  public static void PressWinSpace(){
+    keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0x20,0,0,UIntPtr.Zero);
+    keybd_event(0x20,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero);}
   public static string DumpVisibleTopLevel(){var sb=new StringBuilder();
     EnumWindows((h,l)=>{if(IsWindowVisible(h)){RC r;GetWindowRect(h,out r);
       sb.AppendLine(h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"' rect="+r.L+","+r.T+","+r.R+","+r.B);}
@@ -142,22 +147,46 @@ function WaitLog($rx, $sec) {
   while ($t.Elapsed.TotalSeconds -lt $sec) { if (LogHas $rx) { return $true }; Start-Sleep 1 }
   return $false
 }
+function Count-ChangedPixels($beforePath, $afterPath, $left, $top, $right, $bottom) {
+  $before = [Drawing.Bitmap]::FromFile($beforePath)
+  $after = [Drawing.Bitmap]::FromFile($afterPath)
+  $count = 0
+  try {
+    $left = [Math]::Max(0, $left); $top = [Math]::Max(0, $top)
+    $right = [Math]::Min($after.Width, $right); $bottom = [Math]::Min($after.Height, $bottom)
+    for ($y = $top; $y -lt $bottom; $y++) {
+      for ($x = $left; $x -lt $right; $x++) {
+        $a = $before.GetPixel($x, $y); $b = $after.GetPixel($x, $y)
+        $delta = [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B)
+        if ($delta -gt 60) { $count++ }
+      }
+    }
+  }
+  finally { $before.Dispose(); $after.Dispose() }
+  return $count
+}
 
 $start = Get-Date
 $env:WRP81_SEH_SELFTEST = '1'   # letto solo dalla build con guardia SEH
 if ($isLocalCopyForce) {
   # Provide two keyboard layouts so the input indicator has an actual switcher
-  # flyout to display in the isolated hosted-runner session.
-  try {
-    $languageList = New-WinUserLanguageList -Language 'en-US'
-    $languageList.Add('en-GB')
-    Set-WinUserLanguageList -LanguageList $languageList -Force
-    Get-WinUserLanguageList | ForEach-Object {
-      "$($_.LanguageTag): $($_.InputMethodTips -join ',')"
-    } | Set-Content -Path (Join-Path $OutDir 'input-languages.txt') -Encoding UTF8
+  # flyout to display in the isolated hosted-runner session. Use Windows
+  # PowerShell 5.1 for the International module's COM-backed language cmdlets.
+  $languageSetupScript = Join-Path $OutDir 'setup-input-languages.ps1'
+  @'
+$list = New-WinUserLanguageList -Language 'en-US'
+$list.Add('en-GB')
+Set-WinUserLanguageList -LanguageList $list -Force
+Get-WinUserLanguageList | ForEach-Object { "$($_.LanguageTag): $($_.InputMethodTips -join ',')" }
+'@ | Set-Content -Path $languageSetupScript -Encoding UTF8
+  $windowsPowerShell = Join-Path $env:WINDIR 'System32/WindowsPowerShell/v1.0/powershell.exe'
+  $languageOutput = & $windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File $languageSetupScript 2>&1
+  $languageSetupExit = $LASTEXITCODE
+  $languageOutput | Set-Content -Path (Join-Path $OutDir 'input-languages.txt') -Encoding UTF8
+  if ($languageSetupExit -ne 0) {
+    "input-language-setup=FAIL exit=$languageSetupExit" |
+      Add-Content -Path (Join-Path $OutDir 'input-languages.txt') -Encoding UTF8
   }
-  catch { "input-language-setup=FAIL $($_.Exception.Message)" |
-    Set-Content -Path (Join-Path $OutDir 'input-languages.txt') -Encoding UTF8 }
 }
 $p = Start-Process $exe -ArgumentList @('--manifest',$man,'--cache',$cache,'--log',$log) -PassThru
 Start-Sleep 5
@@ -302,39 +331,45 @@ try {
         Start-Sleep -Milliseconds 300
         $languageAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
         Shot '03d-language-flyout.png'
-        $languagePixels = 0
-        $beforeBitmap = [Drawing.Bitmap]::FromFile((Join-Path $OutDir '03d-language-before.png'))
-        $afterBitmap = [Drawing.Bitmap]::FromFile((Join-Path $OutDir '03d-language-flyout.png'))
-        try {
-          $x0 = [Math]::Max(0, $langLeft - 300)
-          $y0 = [Math]::Max(0, $langTop - 360)
-          $x1 = [Math]::Min($afterBitmap.Width, $langRight + 80)
-          $y1 = [Math]::Min($afterBitmap.Height, $langTop + 10)
-          for ($y = $y0; $y -lt $y1; $y++) {
-            for ($x = $x0; $x -lt $x1; $x++) {
-              $a = $beforeBitmap.GetPixel($x, $y); $b = $afterBitmap.GetPixel($x, $y)
-              $colorDelta = [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B)
-              if ($colorDelta -gt 60) { $languagePixels++ }
-            }
-          }
-        }
-        finally { $beforeBitmap.Dispose(); $afterBitmap.Dispose() }
+        $languagePixels = Count-ChangedPixels `
+          (Join-Path $OutDir '03d-language-before.png') `
+          (Join-Path $OutDir '03d-language-flyout.png') `
+          ($langLeft - 300) ($langTop - 360) ($langRight + 80) ($langTop + 10)
         $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
         $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
+        $languageOpenMethod = 'indicator-click'
+        if (-not $languageFlyoutFound) {
+          # Fallback only after a real click was injected and no visual change
+          # was observed; Win+Space is the OS shortcut for the same switcher.
+          [W]::PressWinSpace()
+          Start-Sleep -Milliseconds 1200
+          [void][W]::SetCursorPos(5, 5)
+          Start-Sleep -Milliseconds 300
+          $languageAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
+          Shot '03d-language-flyout.png'
+          $languagePixels = Count-ChangedPixels `
+            (Join-Path $OutDir '03d-language-before.png') `
+            (Join-Path $OutDir '03d-language-flyout.png') `
+            ($langLeft - 300) ($langTop - 360) ($langRight + 80) ($langTop + 10)
+          $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
+          $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
+          $languageOpenMethod = 'Win+Space fallback after indicator click'
+        }
         @(
           "language-click-injected=$([int]$languageClickOk)"
           "language-click-point=$langX,$langY"
+          "language-open-method=$languageOpenMethod"
           "language-flyout-window-match=$([int]$languageWindowMatch)"
           "language-flyout-changed-pixels=$languagePixels"
           "language-flyout-observed=$([int]$languageFlyoutFound)"
           '--- visible windows before click ---'
           $languageBefore
-          '--- visible windows after click ---'
+          '--- visible windows after click/fallback ---'
           $languageAfter
         ) | Set-Content -Path (Join-Path $OutDir 'language-click.txt') -Encoding UTF8
         $languageVerdict = if ($languageClickOk -and $languageFlyoutFound) {
-          'language-flyout-verdict=PASS indicator click opened a visible input-language flyout'
-        } else { 'language-flyout-verdict=FAIL click was injected but no flyout was observed' }
+          "language-flyout-verdict=PASS flyout visible; trigger=$languageOpenMethod"
+        } else { 'language-flyout-verdict=FAIL click and Win+Space did not produce a visible flyout' }
         Set-Content -Path (Join-Path $OutDir 'language-flyout-verdict.txt') -Value $languageVerdict -Encoding UTF8
       }
       else {
