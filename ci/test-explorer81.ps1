@@ -85,6 +85,9 @@ public static class W {
   [DllImport("user32")] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint threadId);
+  [DllImport("user32")] static extern IntPtr GetDesktopWindow();
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
@@ -142,6 +145,20 @@ public static class W {
   public static bool ClickAt(int x,int y){
     if(!SetCursorPos(x,y))return false;
     mouse_event(0x0002,0,0,0,UIntPtr.Zero); mouse_event(0x0004,0,0,0,UIntPtr.Zero); return true;}
+  public static uint LanguageTargetThread(uint shellPid){
+    IntPtr h=GetForegroundWindow(); uint pid=0; uint tid=h!=IntPtr.Zero?GetWindowThreadProcessId(h,out pid):0;
+    if(tid==0||pid==shellPid){h=GetDesktopWindow();tid=GetWindowThreadProcessId(h,out pid);}
+    return tid;
+  }
+  public static ulong KeyboardLayout(uint tid){return unchecked((ulong)GetKeyboardLayout(tid).ToInt64());}
+  public static bool ClickLanguageFlyoutRow(int row){
+    bool clicked=false;
+    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&C(h).Equals("WH_Taskbar81LanguageFlyout",StringComparison.OrdinalIgnoreCase)){
+      RC r;if(GetWindowRect(h,out r)){uint dpi=GetDpiForWindow(h);if(dpi==0)dpi=96;
+        int x=r.L+(r.R-r.L)/2;int y=r.T+(int)(7*dpi/96)+(int)((row*60+30)*dpi/96);
+        clicked=ClickAt(x,y);}return false;}return true;},IntPtr.Zero);
+    return clicked;}
+  [DllImport("user32")] static extern uint GetDpiForWindow(IntPtr h);
   public static void BeginWinSpace(){
     // VK_LWIN is an extended key; omitting KEYEVENTF_EXTENDEDKEY can cause
     // keybd_event to be ignored by the shell hotkey dispatcher.
@@ -394,6 +411,10 @@ try {
         $langY = [int](($langTop + $langBottom) / 2)
         $languageBefore = [W]::DumpVisibleTopLevel()
         $languageNewPopup = $false
+        # Snapshot the focused input thread before the indicator click. The
+        # injected shell's hook captures this same foreground target on WM_LBUTTONDOWN.
+        $languageTargetThread = [W]::LanguageTargetThread($shellPid)
+        $languageLayoutBefore = [W]::KeyboardLayout($languageTargetThread)
         $languageClickOk = [W]::ClickAt($langX, $langY)
         Start-Sleep -Milliseconds 1500
         [void][W]::SetCursorPos(5, 5)
@@ -430,6 +451,31 @@ try {
           }
         }
         $languageClickVerified = $languageFlyoutFound
+        $languageSelectionClicked = $false
+        $languageLayoutAfter = $languageLayoutBefore
+        $languageSwitchVerified = $false
+        if ($languageClickVerified -and $languageTargetThread -ne 0) {
+          # The implementation orders the target thread's active HKL first;
+          # selecting row 2 therefore requests a real switch to another layout.
+          [void][W]::SetCursorPos(5, 5)
+          $languageSelectionClicked = [W]::ClickLanguageFlyoutRow(1)
+          for ($i = 0; $i -lt 50; $i++) {
+            Start-Sleep -Milliseconds 100
+            $languageLayoutAfter = [W]::KeyboardLayout($languageTargetThread)
+            if ($languageLayoutAfter -ne $languageLayoutBefore) { break }
+          }
+          $languageSwitchVerified = $languageSelectionClicked -and
+            ($languageLayoutAfter -ne $languageLayoutBefore)
+          Shot '03f-language-after-switch.png'
+          @(
+            'language-switch-trigger=flyout-row-2'
+            "language-switch-target-thread=$languageTargetThread"
+            ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
+            ('language-switch-hkl-after=0x{0:X16}' -f $languageLayoutAfter)
+            "language-switch-row-clicked=$([int]$languageSelectionClicked)"
+            "language-switch-observed=$([int]$languageSwitchVerified)"
+          ) | Set-Content -Path (Join-Path $OutDir 'language-switch.txt') -Encoding UTF8
+        }
         if (-not $languageFlyoutFound) {
           # The taskbar module implements Win+Space too. Capture the recreated
           # flyout while the hotkey is being handled, before releasing Win.
@@ -510,15 +556,21 @@ try {
           "language-flyout-changed-pixels=$languagePixels"
           "language-flyout-observed=$([int]$languageFlyoutFound)"
           "language-click-verified=$([int]$languageClickVerified)"
+          "language-switch-row-clicked=$([int]$languageSelectionClicked)"
+          ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
+          ('language-switch-hkl-after=0x{0:X16}' -f $languageLayoutAfter)
+          "language-switch-verified=$([int]$languageSwitchVerified)"
           "language-hotkey-verified=$([int]$languageHotkeyVerified)"
           '--- visible windows before click ---'
           $languageBefore
           '--- visible windows after click/fallback ---'
           $languageAfter
         ) | Set-Content -Path (Join-Path $OutDir 'language-click.txt') -Encoding UTF8
-        $languageVerdict = if ($languageClickOk -and $languageClickVerified -and $languageHotkeyVerified) {
-          'language-flyout-verdict=PASS indicator click and Win+Space opened the recreated flyout'
-        } else { 'language-flyout-verdict=FAIL indicator click and Win+Space were not both visually verified' }
+        $languageVerdict = if ($languageClickOk -and $languageClickVerified -and
+            $languageOpenMethod -eq 'indicator-click' -and
+            $languageSwitchVerified -and $languageHotkeyVerified) {
+          'language-flyout-verdict=PASS indicator click, actual input-language change, and fresh Win+Space opening verified'
+        } else { 'language-flyout-verdict=FAIL click, layout change, and Win+Space were not all verified' }
         Set-Content -Path (Join-Path $OutDir 'language-flyout-verdict.txt') -Value $languageVerdict -Encoding UTF8
       }
       else {

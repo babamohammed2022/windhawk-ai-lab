@@ -13,6 +13,7 @@
 #include <shellapi.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,7 @@ static HHOOK g_mouseHook = nullptr;
 static HHOOK g_keyboardHook = nullptr;
 static DWORD g_flyoutThreadId = 0;
 static HINSTANCE g_module = nullptr;
+static PVOID volatile g_pendingLanguageTarget = nullptr;
 static volatile LONG g_started = 0;
 static bool g_winHeld = false;
 static bool g_swallowSpaceUp = false;
@@ -218,11 +220,13 @@ static std::wstring ReadKeyboardLayoutName(HKL hkl) {
     return status == ERROR_SUCCESS ? std::wstring(name) : std::wstring{};
 }
 
-static void PopulateLanguageFlyoutItems() {
+static void PopulateLanguageFlyoutItems(HKL active) {
     s->languageFlyoutItems.clear();
     s->languageFlyoutSelected = 0;
-    HKL active = GetKeyboardLayout(0);
     auto layouts = QueryKeyboardLayouts();
+    auto activeIt = std::find(layouts.begin(), layouts.end(), active);
+    if (activeIt != layouts.end())
+        std::rotate(layouts.begin(), activeIt, activeIt + 1);
     for (HKL hkl : layouts) {
         LanguageFlyoutItem item;
         item.hkl = hkl;
@@ -270,9 +274,23 @@ static RECT LanguageIndicatorScreenRect() {
 static HWND InputLanguageTarget() {
     HWND foreground = GetForegroundWindow();
     DWORD pid = 0;
-    if (foreground && GetWindowThreadProcessId(foreground, &pid) && pid != GetCurrentProcessId())
+    DWORD thread = foreground ? GetWindowThreadProcessId(foreground, &pid) : 0;
+    if (thread && pid != GetCurrentProcessId()) {
+        GUITHREADINFO info{};
+        info.cbSize = sizeof(info);
+        if (GetGUIThreadInfo(thread, &info) && info.hwndFocus && IsWindow(info.hwndFocus))
+            return info.hwndFocus;
         return foreground;
+    }
     return GetDesktopWindow();
+}
+
+static void SavePendingLanguageTarget() {
+    InterlockedExchangePointer(&g_pendingLanguageTarget, InputLanguageTarget());
+}
+
+static HWND TakePendingLanguageTarget() {
+    return (HWND)InterlockedExchangePointer(&g_pendingLanguageTarget, nullptr);
 }
 
 static void HideLanguageFlyout() {
@@ -294,7 +312,21 @@ static bool RequestLanguageFlyoutLayout(size_t index) {
         std::find(layouts.begin(), layouts.end(), hkl) == layouts.end())
         return false;
     if (GetKeyboardLayout(tid) == hkl) return true;
-    return PostMessageW(target, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)hkl) != FALSE;
+
+    // Match the shell's synchronous input-language request semantics, but cap
+    // the wait so a hung foreground application cannot stall the flyout thread.
+    DWORD_PTR messageResult = 0;
+    if (!SendMessageTimeoutW(target, WM_INPUTLANGCHANGEREQUEST, 0, (LPARAM)hkl,
+                             SMTO_ABORTIFHUNG | SMTO_BLOCK, 1500,
+                             &messageResult))
+        return false;
+
+    ULONGLONG deadline = GetTickCount64() + 1500;
+    do {
+        if (GetKeyboardLayout(tid) == hkl) return true;
+        Sleep(25);
+    } while (GetTickCount64() < deadline);
+    return false;
 }
 
 static int LanguageFlyoutHit(HWND hwnd, POINT point);
@@ -406,10 +438,14 @@ static void ShowLanguageFlyout() {
     RECT cell = LanguageIndicatorScreenRect();
     if (cell.right <= cell.left || cell.bottom <= cell.top) return;
     if (s->languageFlyout && IsWindowVisible(s->languageFlyout)) { HideLanguageFlyout(); return; }
-    PopulateLanguageFlyoutItems();
+    s->languageFlyoutTarget = TakePendingLanguageTarget();
+    if (!s->languageFlyoutTarget || !IsWindow(s->languageFlyoutTarget))
+        s->languageFlyoutTarget = InputLanguageTarget();
+    s->languageFlyoutTargetThread = GetWindowThreadProcessId(
+        s->languageFlyoutTarget, &s->languageFlyoutTargetPid);
+    if (!s->languageFlyoutTargetThread) return;
+    PopulateLanguageFlyoutItems(GetKeyboardLayout(s->languageFlyoutTargetThread));
     if (s->languageFlyoutItems.empty()) return;
-    s->languageFlyoutTarget = InputLanguageTarget();
-    s->languageFlyoutTargetThread = GetWindowThreadProcessId(s->languageFlyoutTarget, &s->languageFlyoutTargetPid);
     s->languageFlyoutModern = false;
     s->languageFlyoutAccent = RGB(0, 120, 215);
     s->languageFlyoutRows = std::max(1, std::min((int)s->languageFlyoutItems.size(), 6));
@@ -438,6 +474,31 @@ static void ShowLanguageFlyout() {
     HMONITOR monitor = MonitorFromRect(&cell, MONITOR_DEFAULTTONEAREST);
     if (!GetMonitorInfoW(monitor, &mi)) return;
     int x = cell.right - width, y = cell.top - height;
+    HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
+    RECT trayRect{};
+    if (tray && GetWindowRect(tray, &trayRect)) {
+        const RECT& m = mi.rcMonitor;
+        int edgeTop = abs(trayRect.top - m.top);
+        int edgeBottom = abs(m.bottom - trayRect.bottom);
+        int edgeLeft = abs(trayRect.left - m.left);
+        int edgeRight = abs(m.right - trayRect.right);
+        int nearest = std::min(std::min(edgeTop, edgeBottom),
+                               std::min(edgeLeft, edgeRight));
+        if (nearest == edgeTop) {
+            y = trayRect.bottom;
+        } else if (nearest == edgeBottom) {
+            y = trayRect.top - height;
+        } else if (nearest == edgeLeft) {
+            x = trayRect.right;
+            y = cell.bottom - height;
+        } else {
+            x = trayRect.left - width;
+            y = cell.bottom - height;
+        }
+    }
+    // Like the native Explorer input-switch control, use the indicator's
+    // screen rectangle as anchor: align the flyout's outer edge with the label,
+    // and keep its nearest edge flush to the taskbar's monitor edge.
     x = std::clamp(x, (int)mi.rcWork.left, (int)mi.rcWork.right - width);
     y = std::clamp(y, (int)mi.rcWork.top, (int)mi.rcWork.bottom - height);
     SetWindowPos(s->languageFlyout, HWND_TOPMOST, x, y, width, height,
@@ -455,10 +516,14 @@ static bool PointInRect(POINT point, const RECT& rect) {
 }
 
 static LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
-    if (code == HC_ACTION && wp == WM_LBUTTONUP) {
+    if (code == HC_ACTION && wp == WM_LBUTTONDOWN) {
         const auto* mouse = reinterpret_cast<const MSLLHOOKSTRUCT*>(lp);
         RECT input = LanguageIndicatorScreenRect();
         if (mouse && PointInRect(mouse->pt, input)) {
+            // Explorer's CTrayInputIndicator invokes its input-switch flyout
+            // from WM_LBUTTONDOWN and passes GetWindowRect(indicator). Capture
+            // the currently focused app before the shell's click can steal it.
+            SavePendingLanguageTarget();
             PostThreadMessageW(g_flyoutThreadId, kShowFlyoutMessage, 0, 0);
             return 1;
         }
@@ -475,6 +540,7 @@ static LRESULT CALLBACK KeyboardHookProc(int code, WPARAM wp, LPARAM lp) {
             if (down && (key->vkCode == VK_LWIN || key->vkCode == VK_RWIN)) g_winHeld = true;
             if (down && key->vkCode == VK_SPACE && g_winHeld) {
                 if (!s->languageFlyout || !IsWindowVisible(s->languageFlyout)) {
+                    SavePendingLanguageTarget();
                     PostThreadMessageW(g_flyoutThreadId, kShowFlyoutMessage, 0, 0);
                     g_swallowSpaceUp = true;
                     return 1;
