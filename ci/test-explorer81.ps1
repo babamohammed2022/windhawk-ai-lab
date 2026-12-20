@@ -61,6 +61,17 @@ public static class W {
          System.Text.RegularExpressions.Regex.IsMatch(T(h),rx,System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
         PostMessage(h,0xF5,IntPtr.Zero,IntPtr.Zero);return true;}}
     return false;}
+  public static bool ClickIndicator(uint pid,string parentClass){
+    bool clicked=false;
+    foreach(var h in All(pid)){
+      if(C(h)!=parentClass) continue;
+      EnumChildWindows(h,(child,l)=>{
+        if(C(child)=="Button") { clicked=PostMessage(child,0xF5,IntPtr.Zero,IntPtr.Zero); return false; }
+        return true;
+      },IntPtr.Zero);
+      if(clicked) return true;
+    }
+    return false;}
 }
 '@
 
@@ -106,6 +117,24 @@ $trayPolicyKind = if ($trayPolicyHadValue) { $trayReg.GetValueKind('EnableAutoTr
 $trayReg.SetValue('EnableAutoTray', 0, [Microsoft.Win32.RegistryValueKind]::DWord)
 $trayReg.Flush(); $trayReg.Dispose()
 "EnableAutoTray_before=$trayPolicyBefore`nEnableAutoTray_during=0" | Set-Content (Join-Path $OutDir 'tray-policy.txt')
+
+# Temporarily add Italian as a second input layout so the language switcher
+# flyout can be exercised on runners configured with a single US layout.
+$preloadPath = 'Keyboard Layout\Preload'
+$preload = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($preloadPath, $true)
+if (-not $preload) { $preload = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($preloadPath) }
+$preloadValues = @($preload.GetValueNames())
+$existingLayouts = @($preloadValues | ForEach-Object { [string]$preload.GetValue($_) })
+$addedLayoutValue = $null
+if ($existingLayouts -notcontains '00000410') {
+  $layoutIndex = 1
+  while ($preloadValues -contains [string]$layoutIndex) { $layoutIndex++ }
+  $preload.SetValue([string]$layoutIndex, '00000410', [Microsoft.Win32.RegistryValueKind]::String)
+  $addedLayoutValue = [string]$layoutIndex
+  $preload.Flush()
+}
+$preload.Dispose()
+"temporary_italian_layout_added=$([bool]$addedLayoutValue)`nadded_value_name=$addedLayoutValue`nexisting_layouts=$($existingLayouts -join ',')" | Set-Content (Join-Path $OutDir 'input-layout-test.txt')
 
 $result = 'FAIL'
 try {
@@ -161,6 +190,11 @@ try {
       $delta = $afterCount - $beforeCount
       "probe_added=$probeAdded`nbefore_toolbar_buttons=$beforeCount`nafter_toolbar_buttons=$afterCount`nprobe_toolbar_delta=$delta`nprobe_visible=$(($probeAdded -and $delta -gt 0))`n" | Set-Content (Join-Path $OutDir 'tray-layout-experiment.txt')
       Shot '03b-tray.png'
+      $inputClicked = [W]::ClickIndicator($shellPid, 'TrayInputIndicatorWClass')
+      "input_indicator_clicked=$inputClicked`nsecond_layout_added=$([bool]$addedLayoutValue)" | Set-Content (Join-Path $OutDir 'language-flyout-test.txt')
+      Start-Sleep 3
+      [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'language-flyout-windows.txt')
+      Shot '05-language-flyout.png'
     }
     finally {
       [void][TrayIconProbe]::Remove()
@@ -187,6 +221,10 @@ if ($trayPolicyHadValue) { $trayReg.SetValue('EnableAutoTray', $trayPolicyBefore
 else { $trayReg.DeleteValue('EnableAutoTray', $false) }
 $trayReg.Flush(); $trayReg.Dispose()
 "EnableAutoTray_after_restore=$trayPolicyBefore`noriginal_value_restored=True" | Add-Content (Join-Path $OutDir 'tray-policy.txt')
+if ($addedLayoutValue) {
+  $preload = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($preloadPath, $true)
+  if ($preload) { $preload.DeleteValue($addedLayoutValue, $false); $preload.Flush(); $preload.Dispose() }
+}
 
 # Recovery: Restore Native Explorer (sempre, anche dopo un crash)
 [void][W]::Click($cpid, 'Restore')
