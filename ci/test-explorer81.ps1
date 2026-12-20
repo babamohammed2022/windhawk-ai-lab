@@ -143,11 +143,17 @@ public static class W {
       PostMessage(h,0x112,(IntPtr)0xF020,IntPtr.Zero);return true;},IntPtr.Zero);}
   public static bool ClickTopLevelDialog(string titleRx,string buttonRx){
     bool clicked=false;
-    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&System.Text.RegularExpressions.Regex.IsMatch(T(h),titleRx,System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&System.Text.RegularExpressions.Regex.IsMatch(T(h),titleRx,System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
       EnumChildWindows(h,(c,l2)=>{if(C(c).IndexOf("Button",StringComparison.OrdinalIgnoreCase)>=0&&GetDlgCtrlID(c)==1){
-          RC r;if(GetWindowRect(c,out r)){SetCursorPos((r.L+r.R)/2,(r.T+r.B)/2);
+          RC b;if(GetWindowRect(c,out b)){SetCursorPos((b.L+b.R)/2,(b.T+b.B)/2);
             mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);clicked=true;return false;}}
         return true;},IntPtr.Zero);
+      // Cross-process dialog buttons can expose neither text nor a conventional
+      // ID. This hosted warning has a single OK button at the dialog's lower-right.
+      if(!clicked){RC d;if(GetWindowRect(h,out d)){int w=d.R-d.L,hg=d.B-d.T;
+        SetCursorPos(d.L+(w*87/100),d.T+(hg*81/100));
+        mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);clicked=true;}}
+      return false;}
       return true;},IntPtr.Zero);
     return clicked;}
   public static string Dump(uint pid){var sb=new StringBuilder();
