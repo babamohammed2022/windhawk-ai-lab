@@ -96,6 +96,17 @@ if ($nativeProc) {
   Shot '00-native.png'
 }
 
+# Test the legacy auto-hide policy without leaving user settings changed.
+$trayRegPath = 'Software\Microsoft\Windows\CurrentVersion\Explorer'
+$trayReg = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($trayRegPath, $true)
+if (-not $trayReg) { $trayReg = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($trayRegPath) }
+$trayPolicyBefore = $trayReg.GetValue('EnableAutoTray', $null)
+$trayPolicyHadValue = $null -ne $trayPolicyBefore
+$trayPolicyKind = if ($trayPolicyHadValue) { $trayReg.GetValueKind('EnableAutoTray') } else { [Microsoft.Win32.RegistryValueKind]::DWord }
+$trayReg.SetValue('EnableAutoTray', 0, [Microsoft.Win32.RegistryValueKind]::DWord)
+$trayReg.Flush(); $trayReg.Dispose()
+"EnableAutoTray_before=$trayPolicyBefore`nEnableAutoTray_during=0" | Set-Content (Join-Path $OutDir 'tray-policy.txt')
+
 $result = 'FAIL'
 try {
   if (-not [W]::Click($cpid, 'Prepare'))  { throw 'pulsante Prepare non trovato (vedi controls.txt)' }
@@ -148,6 +159,14 @@ if (Test-Path $w) {
   "seh_recovered=$n" | Out-File (Join-Path $OutDir 'seh.txt')
   Select-String -Path $w -Pattern 'seh-guard' | ForEach-Object { $_.Line } | Out-File (Join-Path $OutDir 'seh-lines.txt')
 }
+
+# Restore the original per-user setting before the native shell is relaunched.
+$trayReg = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($trayRegPath, $true)
+if (-not $trayReg) { $trayReg = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($trayRegPath) }
+if ($trayPolicyHadValue) { $trayReg.SetValue('EnableAutoTray', $trayPolicyBefore, $trayPolicyKind) }
+else { $trayReg.DeleteValue('EnableAutoTray', $false) }
+$trayReg.Flush(); $trayReg.Dispose()
+"EnableAutoTray_after_restore=$trayPolicyBefore`noriginal_value_restored=True" | Add-Content (Join-Path $OutDir 'tray-policy.txt')
 
 # Recovery: Restore Native Explorer (sempre, anche dopo un crash)
 [void][W]::Click($cpid, 'Restore')
