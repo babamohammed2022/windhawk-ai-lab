@@ -38,7 +38,10 @@ try {
   $identifier = New-Object Explorer81TrayRectProbe+NotifyIconIdentifier
   $identifier.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($identifier)
   $identifier.hWnd = $hwnd
-  $identifier.uID = [uint32]$icon.GetHashCode()
+  $idField = [System.Windows.Forms.NotifyIcon].GetField(
+    'id', [System.Reflection.BindingFlags]'Instance,NonPublic')
+  if ($null -eq $idField) { throw 'NotifyIcon identifier field not found' }
+  $identifier.uID = [uint32]$idField.GetValue($icon)
   $lines = [System.Collections.Generic.List[string]]::new()
   $lines.Add('TRAY_PROBE_VISIBLE_REQUESTED=1')
   $lines.Add("pid=$PID")
