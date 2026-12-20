@@ -51,6 +51,7 @@ static DWORD g_flyoutThreadId = 0;
 static HINSTANCE g_module = nullptr;
 static PVOID volatile g_pendingLanguageTarget = nullptr;
 static volatile LONG g_started = 0;
+static volatile LONG g_bypassNativeSwitcher = 0;
 static bool g_winHeld = false;
 static bool g_swallowSpaceUp = false;
 static bool g_classRegistered = false;
@@ -300,6 +301,57 @@ static void HideLanguageFlyout() {
     s->languageFlyoutFooterHover = false;
 }
 
+static bool SendInputKey(WORD key, bool down, bool extended) {
+    INPUT input{};
+    input.type = INPUT_KEYBOARD;
+    input.ki.wVk = key;
+    input.ki.dwFlags = (extended ? KEYEVENTF_EXTENDEDKEY : 0) |
+                       (down ? 0 : KEYEVENTF_KEYUP);
+    return SendInput(1, &input, sizeof(input)) == 1;
+}
+
+static bool ChangeLayoutWithNativeWinSpace(HKL wanted, DWORD targetThread) {
+    if (!wanted || !targetThread || GetKeyboardLayout(targetThread) == wanted)
+        return GetKeyboardLayout(targetThread) == wanted;
+    HWND target = s->languageFlyoutTarget;
+    DWORD pid = 0;
+    if (!target || !IsWindow(target) ||
+        GetWindowThreadProcessId(target, &pid) != targetThread ||
+        pid != s->languageFlyoutTargetPid)
+        return false;
+
+    HWND foregroundTarget = GetAncestor(target, GA_ROOT);
+    if (!foregroundTarget) foregroundTarget = target;
+    HideLanguageFlyout();
+    if (!SetForegroundWindow(foregroundTarget))
+        return false;
+    Sleep(100);
+
+    InterlockedIncrement(&g_bypassNativeSwitcher);
+    size_t maxSteps = std::max<size_t>(2, s->languageFlyoutItems.size() + 1);
+    for (size_t i = 0; i < maxSteps; ++i) {
+        if (!SendInputKey(VK_LWIN, true, true)) break;
+        Sleep(80);
+        if (SendInputKey(VK_SPACE, true, false)) {
+            Sleep(60);
+            SendInputKey(VK_SPACE, false, false);
+        }
+        Sleep(80);
+        SendInputKey(VK_LWIN, false, true);
+        // Let the shell commit one Win+Space chord before polling. Repeating
+        // paced chords mirrors Explorer's input-switch cycling behavior.
+        ULONGLONG deadline = GetTickCount64() + 600;
+        do {
+            if (GetKeyboardLayout(targetThread) == wanted) break;
+            Sleep(25);
+        } while (GetTickCount64() < deadline);
+        if (GetKeyboardLayout(targetThread) == wanted) break;
+    }
+    InterlockedDecrement(&g_bypassNativeSwitcher);
+    Sleep(150);
+    return GetKeyboardLayout(targetThread) == wanted;
+}
+
 static bool RequestLanguageFlyoutLayout(size_t index) {
     if (index >= s->languageFlyoutItems.size()) return false;
     HKL hkl = s->languageFlyoutItems[index].hkl;
@@ -331,9 +383,19 @@ static bool RequestLanguageFlyoutLayout(size_t index) {
     // The native shell forwards input-switch requests through the focused
     // window. Some classic controls do not consume this message, so retry on
     // the owning top-level window before reporting a failed layout change.
-    if (requestTo(target)) return true;
-    HWND root = GetAncestor(target, GA_ROOT);
-    return root != target && requestTo(root);
+    bool accepted = requestTo(target);
+    if (!accepted) {
+        HWND root = GetAncestor(target, GA_ROOT);
+        accepted = root != target && requestTo(root);
+    }
+    if (accepted) {
+        // Some classic controls report an accepted request before their input
+        // queue has committed it. Require the requested layout to persist, then
+        // fall back to the actual shell hotkey cycle if it did not.
+        Sleep(200);
+        if (GetKeyboardLayout(tid) == hkl) return true;
+    }
+    return ChangeLayoutWithNativeWinSpace(hkl, tid);
 }
 
 static int LanguageFlyoutHit(HWND hwnd, POINT point);
@@ -553,6 +615,8 @@ static LRESULT CALLBACK MouseHookProc(int code, WPARAM wp, LPARAM lp) {
 }
 
 static LRESULT CALLBACK KeyboardHookProc(int code, WPARAM wp, LPARAM lp) {
+    if (InterlockedCompareExchange(&g_bypassNativeSwitcher, 0, 0) != 0)
+        return CallNextHookEx(g_keyboardHook, code, wp, lp);
     if (code == HC_ACTION) {
         const auto* key = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lp);
         if (key) {
