@@ -211,6 +211,37 @@ try {
         '--- visible windows after click ---'
         $afterWindows
       ) | Set-Content -Path (Join-Path $OutDir 'clock-click.txt') -Encoding UTF8
+
+      # Try the actual Explorer language/input indicator, not the unrelated
+      # tray-icon probe callback. Capture the desktop and window list for review.
+      $languageMatch = [regex]::Match($dumpText,
+        '\[TrayInputIndicatorWClass\].*?rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)')
+      if ($languageMatch.Success) {
+        $langLeft = [int]$languageMatch.Groups[1].Value
+        $langTop = [int]$languageMatch.Groups[2].Value
+        $langRight = [int]$languageMatch.Groups[3].Value
+        $langBottom = [int]$languageMatch.Groups[4].Value
+        $langX = [int](($langLeft + $langRight) / 2)
+        $langY = [int](($langTop + $langBottom) / 2)
+        $languageBefore = [W]::DumpVisibleTopLevel()
+        $languageClickOk = [W]::ClickAt($langX, $langY)
+        Start-Sleep -Milliseconds 1800
+        $languageAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
+        Shot '03d-language-flyout.png'
+        @(
+          "language-click-injected=$([int]$languageClickOk)"
+          "language-click-point=$langX,$langY"
+          '--- visible windows before click ---'
+          $languageBefore
+          '--- visible windows after click ---'
+          $languageAfter
+        ) | Set-Content -Path (Join-Path $OutDir 'language-click.txt') -Encoding UTF8
+      }
+      else {
+        @('language-click-injected=0',
+          'reason=TrayInputIndicatorWClass rectangle missing') |
+          Set-Content -Path (Join-Path $OutDir 'language-click.txt') -Encoding UTF8
+      }
     }
   }
 }

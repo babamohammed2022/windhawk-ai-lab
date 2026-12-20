@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
+#include <algorithm>
+#include <cmath>
 #include <string.h>
 #include <atomic>
 #include <mutex>
@@ -5353,6 +5355,14 @@ static ULONG_PTR g_wrp81GdiplusToken = 0;
 static Gdiplus::Bitmap* g_wrp81StartSprite = nullptr;
 static IStream* g_wrp81StartSpriteStream = nullptr;
 static bool g_wrp81StartSpriteAttempted = false;
+// Adapted from the Windows 8.1 Start-button drawing in the GPL-3.0-or-later
+// Windows 7/8/8.1 Taskbar Recreation mod; see THIRD_PARTY_NOTICES.md.
+static float g_wrp81StartHoverFade = 0.0f;
+static volatile LONG g_wrp81StartPaintIntervalMs = 80;
+static ULONGLONG g_wrp81StartFadeTick = 0;
+static ULONGLONG g_wrp81StartGleamStarted = 0;
+static bool g_wrp81StartWasHot = false;
+static std::mutex g_wrp81StartPaintLock;
 
 static bool Wrp81LoadStartSprite() noexcept {
     if (g_wrp81StartSpriteAttempted) return g_wrp81StartSprite != nullptr;
@@ -5402,35 +5412,158 @@ static bool Wrp81LoadStartSprite() noexcept {
     return true;
 }
 
+static void Wrp81DrawStartFrame(Gdiplus::Graphics& graphics, int width,
+    int height, int frame, float opacity, const Gdiplus::Color* tint = nullptr) {
+    if (!g_wrp81StartSprite || width <= 0 || height <= 0 || opacity <= 0.0f)
+        return;
+    const float scale = std::min(width / 50.0f, height / 41.0f);
+    const float drawWidth = 50.0f * scale;
+    const float drawHeight = 41.0f * scale;
+    const float bias = (height <= 32) ? 2.0f : 4.0f;
+    const Gdiplus::RectF destination(
+        (width - drawWidth) / 2.0f - bias * scale,
+        (height - drawHeight) / 2.0f, drawWidth, drawHeight);
+
+    // The hover/pressed frames have a dark tile with a transparent logo cutout.
+    // Continue that tile to the cell's leading edge just as Taskbar Recreation.
+    if (frame > 0 && destination.X > 0.0f) {
+        Gdiplus::SolidBrush extension(Gdiplus::Color(
+            static_cast<BYTE>(std::lround(255.0f * std::min(1.0f, opacity))),
+            17, 17, 17));
+        graphics.FillRectangle(&extension, 0, 0,
+            static_cast<INT>(std::ceil(destination.X)) + 1, height);
+    }
+    graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+    Gdiplus::ImageAttributes attributes;
+    Gdiplus::ColorMatrix matrix = {{{1, 0, 0, 0, 0},
+        {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0},
+        {0, 0, 0, opacity, 0}, {0, 0, 0, 0, 1}}};
+    if (tint && frame == 0) {
+        matrix.m[0][0] = tint->GetR() / 255.0f;
+        matrix.m[1][1] = tint->GetG() / 255.0f;
+        matrix.m[2][2] = tint->GetB() / 255.0f;
+    }
+    attributes.SetColorMatrix(&matrix);
+    graphics.DrawImage(g_wrp81StartSprite, destination, 0.0f,
+        static_cast<float>(41 * frame), 50.0f, 41.0f,
+        Gdiplus::UnitPixel, &attributes);
+}
+
+static Gdiplus::Color Wrp81StartHoverColor() noexcept {
+    COLORREF color = GetSysColor(COLOR_HIGHLIGHT);
+    int r = GetRValue(color), g = GetGValue(color), b = GetBValue(color);
+    const int peak = std::max({r, g, b});
+    if (peak < 145) {
+        if (peak == 0) return Gdiplus::Color(255, 55, 145, 230);
+        r = std::min(255, (r * 175 + peak / 2) / peak);
+        g = std::min(255, (g * 175 + peak / 2) / peak);
+        b = std::min(255, (b * 175 + peak / 2) / peak);
+    }
+    return Gdiplus::Color(255, r, g, b);
+}
+
+static void Wrp81PaintStartEdges(Gdiplus::Graphics& graphics,
+    int width, int height, float opacity, bool pressed) {
+    if (width <= 0 || height <= 0 || opacity <= 0.0f) return;
+    Gdiplus::GraphicsState state = graphics.Save();
+    graphics.SetSmoothingMode(Gdiplus::SmoothingModeNone);
+    const BYTE alpha = static_cast<BYTE>(std::lround(
+        255.0f * std::min(1.0f, opacity)));
+    const BYTE shade = pressed ? 14 : 17;
+    Gdiplus::SolidBrush edge(Gdiplus::Color(alpha, shade, shade, shade));
+    graphics.FillRectangle(&edge, 0, 0, 1, height);
+    graphics.FillRectangle(&edge, 0, height - 1, width, 1);
+    graphics.Restore(state);
+}
+
+static void Wrp81DrawStartGleam(Gdiplus::Graphics& graphics,
+    int width, int height, float fade, ULONGLONG started) {
+    if (fade <= 0.0f || !started) return;
+    const ULONGLONG elapsed = GetTickCount64() - started;
+    if (elapsed >= 700) return;
+    const float phase = static_cast<float>(elapsed) / 700.0f;
+    const float envelope = std::sin(phase * 3.14159265f);
+    constexpr int strips = 16;
+    const float center = -0.15f + 1.3f * phase;
+    for (int i = 0; i < strips; ++i) {
+        const float position = (i + 0.5f) / strips;
+        const float weight = std::max(0.0f,
+            1.0f - std::abs(position - center) / 0.3f);
+        if (weight <= 0.0f) continue;
+        const int left = i * width / strips;
+        const int right = (i + 1) * width / strips;
+        if (right <= left) continue;
+        const Gdiplus::GraphicsState state = graphics.Save();
+        graphics.SetClip(Gdiplus::Rect(left, 0, right - left, height),
+            Gdiplus::CombineModeIntersect);
+        const Gdiplus::Color white(255, 255, 255, 255);
+        Wrp81DrawStartFrame(graphics, width, height, 0,
+            fade * weight * envelope * 0.28f, &white);
+        graphics.Restore(state);
+    }
+}
+
 static void Wrp81PaintStart(HWND h, COLORREF bg) noexcept {
+    // The force-paint worker is the sole caller; lock also protects one-time
+    // GDI+ resource initialization should another diagnostic call overlap.
+    std::lock_guard<std::mutex> guard(g_wrp81StartPaintLock);
+    if (!Wrp81LoadStartSprite()) {
+        Wrp81FillClient(h, bg);
+        return;
+    }
+    POINT cursor = {};
+    RECT window = {};
+    const bool hot = GetCursorPos(&cursor) && GetWindowRect(h, &window) &&
+        PtInRect(&window, cursor);
+    const bool pressed = hot && (GetAsyncKeyState(VK_LBUTTON) & 0x8000);
+    const ULONGLONG now = GetTickCount64();
+    if (!g_wrp81StartFadeTick) g_wrp81StartFadeTick = now;
+    if (hot && !g_wrp81StartWasHot) g_wrp81StartGleamStarted = now;
+    const ULONGLONG elapsed = std::min<ULONGLONG>(80,
+        now - g_wrp81StartFadeTick);
+    g_wrp81StartFadeTick = now;
+    if (hot)
+        g_wrp81StartHoverFade = std::min(1.0f,
+            g_wrp81StartHoverFade + static_cast<float>(elapsed) / 180.0f);
+    else
+        g_wrp81StartHoverFade = std::max(0.0f,
+            g_wrp81StartHoverFade - static_cast<float>(elapsed) / 350.0f);
+    g_wrp81StartWasHot = hot;
+    const bool gleamActive = g_wrp81StartGleamStarted &&
+        now - g_wrp81StartGleamStarted < 700;
+    const bool fading = (hot && g_wrp81StartHoverFade < 1.0f) ||
+        (!hot && g_wrp81StartHoverFade > 0.0f);
+    InterlockedExchange(&g_wrp81StartPaintIntervalMs,
+        (fading || gleamActive) ? 16 : (hot ? 80 : 400));
+
     Wrp81PaintOpaque(h, [&](HDC mem, RECT rc) {
         HBRUSH br = CreateSolidBrush(bg);
         FillRect(mem, &rc, br);
         DeleteObject(br);
-        if (!Wrp81LoadStartSprite()) return;
-
-        POINT cursor = {};
-        RECT window = {};
-        int frame = 0;
-        if (GetCursorPos(&cursor) && GetWindowRect(h, &window) &&
-            PtInRect(&window, cursor)) {
-            frame = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) ? 2 : 1;
-        }
-        const float width = static_cast<float>(rc.right - rc.left);
-        const float height = static_cast<float>(rc.bottom - rc.top);
-        const float scale = std::min(width / 50.0f, height / 41.0f);
-        if (scale <= 0.0f) return;
-        const float drawWidth = 50.0f * scale;
-        const float drawHeight = 41.0f * scale;
-        const float bias = 4.0f * scale; // Taskbar Recreation's Win8.1 sprite alignment.
+        const int width = rc.right - rc.left;
+        const int height = rc.bottom - rc.top;
+        if (width <= 0 || height <= 0) return;
         Gdiplus::Graphics graphics(mem);
         graphics.SetCompositingMode(Gdiplus::CompositingModeSourceOver);
-        graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
-        graphics.DrawImage(g_wrp81StartSprite,
-            Gdiplus::RectF((width - drawWidth) / 2.0f - bias,
-                (height - drawHeight) / 2.0f, drawWidth, drawHeight),
-            0.0f, static_cast<float>(41 * frame), 50.0f, 41.0f,
-            Gdiplus::UnitPixel);
+        graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        Wrp81DrawStartFrame(graphics, width, height, 0, 1.0f);
+        const float fade = pressed ? 1.0f : g_wrp81StartHoverFade;
+        if (fade > 0.0f) {
+            const Gdiplus::Color tint = Wrp81StartHoverColor();
+            // The sprite's cutout is composited above the tinted white logo.
+            Wrp81DrawStartFrame(graphics, width, height, 0, fade, &tint);
+            Wrp81DrawStartGleam(graphics, width, height, fade,
+                g_wrp81StartGleamStarted);
+            Wrp81DrawStartFrame(graphics, width, height, pressed ? 2 : 1, fade);
+            if (pressed) {
+                Gdiplus::SolidBrush pressedTint(Gdiplus::Color(50, 0, 0, 0));
+                graphics.FillRectangle(&pressedTint, 0, 0, width, height);
+                Gdiplus::Pen pressedEdge(Gdiplus::Color(100, 255, 255, 255), 1);
+                graphics.DrawLine(&pressedEdge, 1, height - 2,
+                    std::max(1, width - 2), height - 2);
+            }
+            Wrp81PaintStartEdges(graphics, width, height, fade, pressed);
+        }
     });
 }
 
@@ -5575,7 +5708,8 @@ static DWORD WINAPI Wrp81ForcePaintThread(LPVOID) noexcept {
     Wrp81LogMessage("wrp81: force-paint tray thread started\r\n");
     bool logged = false;
     for (;;) {
-        Sleep(400);
+        Sleep(static_cast<DWORD>(InterlockedCompareExchange(
+            &g_wrp81StartPaintIntervalMs, 0, 0)));
         HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
         if (tray == nullptr || !Wrp81OwnWindow(tray) || !IsWindowVisible(tray)) {
             continue;

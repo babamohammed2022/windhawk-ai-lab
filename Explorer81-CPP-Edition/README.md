@@ -11,6 +11,18 @@ Every claim in this file is backed by a recorded run in
 
 ---
 
+## License and reused Start-button artwork
+
+The source is licensed under GPL-3.0-or-later; see [`LICENSE`](LICENSE). The
+Windows 8.1 Start sprite and its adapted hover/press/gleam rendering are based
+on the GPL-3.0-or-later Windows 7/8/8.1 Taskbar Recreation mod. Attribution,
+source URL, and the scope of that reuse are recorded in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). The Windows executables and
+system components remain subject to their own Microsoft terms and are not
+relicensed by this notice.
+
+---
+
 ## 1. What this is
 
 The project runs the **real, unmodified-in-behaviour** Windows 8.1 `explorer.exe` on top of a
