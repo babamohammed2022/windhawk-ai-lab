@@ -1,0 +1,6 @@
+probe_added=True
+before_toolbar_buttons=0
+after_toolbar_buttons=1
+probe_toolbar_delta=1
+probe_visible=True
+

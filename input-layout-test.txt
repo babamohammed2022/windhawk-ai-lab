@@ -1,0 +1,5 @@
+temporary_italian_layout_added=True
+added_value_name=2
+existing_layouts=00000409
+user_language_list_configured=True
+user_language_list_note=user input language list updated

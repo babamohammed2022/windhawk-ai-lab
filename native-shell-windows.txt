@@ -1,0 +1,55 @@
+10130 [ForegroundStaging] '' vis=0 rect=0,0,0,0
+10114 [ForegroundStaging] '' vis=0 rect=0,0,0,0
+100e0 [tooltips_class32] '' vis=0 rect=0,0,0,0
+100d0 [tooltips_class32] '' vis=0 rect=0,0,0,0
+300c4 [Shell_TrayWnd] '' vis=1 rect=0,720,1024,768
+  1019c [Windows.UI.Core.CoreWindow] 'DesktopWindowXamlSource' vis=0 rect=0,720,65535,66255
+  40070 [Start] 'Start' vis=0 rect=243,720,288,768
+  200c0 [TrayDummySearchControl] '' vis=1 rect=0,720,0,720
+  200ca [TrayNotifyWnd] '' vis=1 rect=790,720,1024,768
+  100cc [ReBarWindow32] '' vis=1 rect=288,720,644,768
+    300c8 [MSTaskSwWClass] 'Running applications' vis=1 rect=288,720,644,768
+      100ce [MSTaskListWClass] 'Running applications' vis=0 rect=288,720,644,768
+  101a2 [Windows.UI.Composition.DesktopWindowContentBridge] 'DesktopWindowXamlSource' vis=1 rect=0,720,1024,768
+    101a4 [Windows.UI.Input.InputSite.WindowClass] '' vis=1 rect=0,720,0,720
+101d2 [MS_WebcheckMonitor] 'MS_WebcheckMonitor' vis=0 rect=156,156,924,675
+101ca [BluetoothNotificationAreaIconWindowClass] 'BluetoothNotificationAreaIconWindowClass' vis=0 rect=0,0,136,39
+101be [WorkerW] '' vis=0 rect=0,0,136,39
+101b4 [ATL:00007FF9CF0CC050] '' vis=0 rect=0,0,0,0
+1019a [SystemTray_Main] 'Battery Meter' vis=0 rect=0,0,14,14
+30078 [WorkerW] '' vis=0 rect=0,0,136,39
+100f0 [WorkerW] '' vis=0 rect=0,0,0,0
+70012 [WorkerW] '' vis=0 rect=0,0,136,39
+30028 [WorkerW] '' vis=0 rect=0,0,136,39
+100fe [ApplicationManager_DesktopShellWindow] '' vis=0 rect=0,0,0,0
+40072 [WorkerW] '' vis=0 rect=0,0,136,39
+100d6 [WorkerW] '' vis=0 rect=0,0,136,39
+2004e [DDEMLEvent] '' vis=0 rect=0,0,0,0
+2005a [DDEMLMom] '' vis=0 rect=0,0,0,0
+101b8 [MiracastConnectionWindow] 'MiracastConnectionWindow' vis=0 rect=0,0,136,39
+200f4 [Postures Broadcast Listener Class] '' vis=0 rect=0,0,136,39
+10124 [TabletModeCoverWindow] '' vis=0 rect=0,0,1024,720
+1015a [WorkerW] '' vis=0 rect=0,0,136,39
+1015c [WorkerW] '' vis=0 rect=0,0,136,39
+10126 [DummyDWMListenerWindow] '' vis=1 rect=0,0,0,0
+200ec [EdgeUiInputTopWndClass] '' vis=1 rect=15,0,1024,4
+1011c [DummyDWMListenerWindow] '' vis=1 rect=0,0,0,0
+1011a [DummyDWMListenerWindow] '' vis=1 rect=0,0,0,0
+10118 [DummyDWMListenerWindow] '' vis=1 rect=0,0,0,0
+10116 [DummyDWMListenerWindow] '' vis=1 rect=0,0,0,0
+20112 [GamingFallbackWindow] '' vis=0 rect=0,0,0,0
+100d8 [Progman] 'Program Manager' vis=1 rect=0,0,1024,768
+  100dc [SHELLDLL_DefView] '' vis=1 rect=0,0,1024,768
+    100de [SysListView32] 'FolderView' vis=1 rect=0,0,1024,768
+      100e8 [SysHeader32] '' vis=0 rect=0,0,0,0
+10132 [IME] 'Default IME' vis=0 rect=0,0,0,0
+100d4 [MSCTFIME UI] 'MSCTFIME UI' vis=0 rect=0,0,0,0
+200c6 [IME] 'Default IME' vis=0 rect=0,0,0,0
+101c0 [IME] 'Default IME' vis=0 rect=0,0,0,0
+101b6 [IME] 'Default IME' vis=0 rect=0,0,0,0
+3007a [IME] 'Default IME' vis=0 rect=0,0,0,0
+200aa [IME] 'Default IME' vis=0 rect=0,0,0,0
+40074 [IME] 'Default IME' vis=0 rect=0,0,0,0
+3002a [MSCTFIME UI] 'MSCTFIME UI' vis=0 rect=0,0,0,0
+2004c [IME] 'Default IME' vis=0 rect=0,0,0,0
+
