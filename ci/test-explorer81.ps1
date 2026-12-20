@@ -95,6 +95,9 @@ try {
 }
 catch { Write-Host "::error::$_" }
 
+# log del wrapper (wrp81.log) accanto alla DLL nella cache
+Get-ChildItem $cache -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName (Join-Path $OutDir $_.Name) }
+
 # Recovery: Restore Native Explorer (sempre, anche dopo un crash)
 [void][W]::Click($cpid, 'Restore')
 Start-Sleep 5
