@@ -403,6 +403,8 @@ try {
         $languageFlyoutFound = $languageWindowMatch -and ($languagePixels -gt 250)
         $languageOpenMethod = 'indicator-click'
         $languageChildClickOk = $false
+        $languageClickVerified = $false
+        $languageHotkeyVerified = $false
         if (-not $languageFlyoutFound) {
           # Ask the actual visible child button to click, after the physical
           # pointer click has already been attempted and logged.
@@ -422,6 +424,7 @@ try {
             $languageOpenMethod = 'tray indicator child BM_CLICK'
           }
         }
+        $languageClickVerified = $languageFlyoutFound
         if (-not $languageFlyoutFound) {
           # The taskbar module implements Win+Space too. Capture the recreated
           # flyout while the hotkey is being handled, before releasing Win.
@@ -441,6 +444,47 @@ try {
             ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
           $languageWindowMatch = $languageNewPopup
           $languageFlyoutFound = $languageWindowMatch -and ($languagePixels -gt 250)
+          $languageHotkeyVerified = $languageFlyoutFound
+          @(
+            'language-hotkey-trigger=Win+Space custom taskbar hotkey'
+            "language-hotkey-flyout-window-match=$([int]$languageWindowMatch)"
+            "language-hotkey-changed-pixels=$languagePixels"
+            "language-hotkey-observed=$([int]$languageHotkeyVerified)"
+            '--- visible windows while Win held ---'
+            $languageAfter
+          ) | Set-Content -Path (Join-Path $OutDir 'language-hotkey.txt') -Encoding UTF8
+        }
+        $languageHotkeyMatch = $false
+        $languageHotkeyPixels = 0
+        if ($languageClickVerified) {
+          # Dismiss the click-opened flyout, then exercise the same recreated
+          # flyout independently with Win+Space while keeping Win held for capture.
+          [void][W]::ClickAt(5, 600)
+          Start-Sleep -Milliseconds 350
+          $languageHotkeyBefore = [W]::DumpVisibleTopLevel()
+          [void][W]::SetCursorPos(5, 5)
+          [W]::BeginWinSpace()
+          Start-Sleep -Milliseconds 700
+          $languageHotkeyAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
+          Shot '03e-language-hotkey.png'
+          [W]::EndWinKey()
+          Start-Sleep -Milliseconds 200
+          $languageHotkeyMatch = Has-NewLanguagePopup $languageHotkeyBefore $languageHotkeyAfter
+          $languageHotkeyPixels = Count-ChangedPixels `
+            (Join-Path $OutDir '03d-language-before.png') `
+            (Join-Path $OutDir '03e-language-hotkey.png') `
+            ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
+          $languageHotkeyVerified = $languageHotkeyMatch -and ($languageHotkeyPixels -gt 250)
+          @(
+            "language-hotkey-trigger=Win+Space"
+            "language-hotkey-flyout-window-match=$([int]$languageHotkeyMatch)"
+            "language-hotkey-changed-pixels=$languageHotkeyPixels"
+            "language-hotkey-observed=$([int]$languageHotkeyVerified)"
+            '--- visible windows before Win+Space ---'
+            $languageHotkeyBefore
+            '--- visible windows while Win held ---'
+            $languageHotkeyAfter
+          ) | Set-Content -Path (Join-Path $OutDir 'language-hotkey.txt') -Encoding UTF8
         }
         @(
           "language-click-injected=$([int]$languageClickOk)"
@@ -452,14 +496,16 @@ try {
           "language-flyout-window-match=$([int]$languageWindowMatch)"
           "language-flyout-changed-pixels=$languagePixels"
           "language-flyout-observed=$([int]$languageFlyoutFound)"
+          "language-click-verified=$([int]$languageClickVerified)"
+          "language-hotkey-verified=$([int]$languageHotkeyVerified)"
           '--- visible windows before click ---'
           $languageBefore
           '--- visible windows after click/fallback ---'
           $languageAfter
         ) | Set-Content -Path (Join-Path $OutDir 'language-click.txt') -Encoding UTF8
-        $languageVerdict = if ($languageClickOk -and $languageFlyoutFound) {
-          "language-flyout-verdict=PASS flyout visible; trigger=$languageOpenMethod"
-        } else { 'language-flyout-verdict=FAIL click and Win+Space did not produce a visible flyout' }
+        $languageVerdict = if ($languageClickOk -and $languageClickVerified -and $languageHotkeyVerified) {
+          'language-flyout-verdict=PASS indicator click and Win+Space opened the recreated flyout'
+        } else { 'language-flyout-verdict=FAIL indicator click and Win+Space were not both visually verified' }
         Set-Content -Path (Join-Path $OutDir 'language-flyout-verdict.txt') -Value $languageVerdict -Encoding UTF8
       }
       else {
