@@ -110,6 +110,9 @@ public static class W {
     return sb.ToString();}
   public static void Minimize(uint pid){
     EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p); if(p==pid&&IsWindowVisible(h)) PostMessage(h,0x112,(IntPtr)0xF020,IntPtr.Zero); return true;},IntPtr.Zero);}
+  public static void MinimizeByTitle(string rx){
+    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&System.Text.RegularExpressions.Regex.IsMatch(T(h),rx,System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+      PostMessage(h,0x112,(IntPtr)0xF020,IntPtr.Zero);return true;},IntPtr.Zero);}
   public static string Dump(uint pid){var sb=new StringBuilder();
     foreach(var h in All(pid)) sb.AppendLine(h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"'");
     return sb.ToString();}
@@ -331,6 +334,10 @@ try {
       # Click an exposed desktop patch to dismiss any still-open clock flyout;
       # this works even when the hosted runner has no foreground keyboard focus.
       [void][W]::ClickAt(5, 600)
+      Start-Sleep -Milliseconds 500
+      # The hosted runner's live console overlaps the right-side flyout area and
+      # continuously changes pixels; minimize only that window for a clean capture.
+      [W]::MinimizeByTitle('hosted-compute-agent')
       Start-Sleep -Milliseconds 500
       [void][W]::SetCursorPos(5, 5)
       Start-Sleep -Milliseconds 250
