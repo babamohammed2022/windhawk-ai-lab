@@ -1,5 +1,4 @@
 CXX := C:/Users/Ryzen/Desktop/w64devkit/bin/g++.exe
-WINDRES := C:/Users/Ryzen/Desktop/w64devkit/bin/windres.exe
 CXXFLAGS := -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++
 # The Win8.1 TrayClockWClass otherwise remains a white blank on current hosts.
 # Paint time/date on the shell's existing clock HWND, but do not synthesize
@@ -117,4 +116,4 @@ sandbox-payload: dist
 	cmd /c copy /Y sandbox\run_wrp81_sandbox.ps1 sandbox\payload\run_wrp81_sandbox.ps1
 
 clean:
-	-cmd /c del /Q wrp81.dll wrp81_start_sprite.o settingsyncpolicy.dll explorer_wrp.exe .\tools\pe_patch.exe .\tools\wrp81_crash_capture.exe .\tools\test_settingsync_policy.exe .\tools\test_delay_import_patch.exe .\tools\test_desktop_creation_check.exe .\tools\test_taskbar_com_proxy.exe .\tools\test_apvisual_stub.exe .\tools\test_dcomp_create_device.exe .\tools\test_diagnostic_classes.exe .\tools\test_raise_fail_fast_hook.exe .\tools\test_pcshell_site_probe.exe .\tools\test_serviceprovider_vtable28_probe.exe .\tools\test_twinui_vtable38_probe.exe .\tools\test_pcshell_cocreate_diagnostic.exe .\tools\test_pcshell_global_diagnostic.exe .\tools\test_createwindowinband_shim.exe .\tools\test_user32_ordinal2564_shim.exe .\tools\test_twinui_9c670_branch_probe.exe .\tools\test_twinui_9c670_subcall_probe.exe .\tools\test_desktop_probe.exe .\tools\test_desktop_context_probe.exe .\tools\sp_hook_fixture.dll 2>NUL
+	-cmd /c del /Q wrp81.dll settingsyncpolicy.dll explorer_wrp.exe .\tools\pe_patch.exe .\tools\wrp81_crash_capture.exe .\tools\test_settingsync_policy.exe .\tools\test_delay_import_patch.exe .\tools\test_desktop_creation_check.exe .\tools\test_taskbar_com_proxy.exe .\tools\test_apvisual_stub.exe .\tools\test_dcomp_create_device.exe .\tools\test_diagnostic_classes.exe .\tools\test_raise_fail_fast_hook.exe .\tools\test_pcshell_site_probe.exe .\tools\test_serviceprovider_vtable28_probe.exe .\tools\test_twinui_vtable38_probe.exe .\tools\test_pcshell_cocreate_diagnostic.exe .\tools\test_pcshell_global_diagnostic.exe .\tools\test_createwindowinband_shim.exe .\tools\test_user32_ordinal2564_shim.exe .\tools\test_twinui_9c670_branch_probe.exe .\tools\test_twinui_9c670_subcall_probe.exe .\tools\test_desktop_probe.exe .\tools\test_desktop_context_probe.exe .\tools\sp_hook_fixture.dll 2>NUL

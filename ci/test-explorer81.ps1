@@ -56,6 +56,14 @@ if ($CustomDll) {
   $man = Join-Path $OutDir 'manifest-custom.txt'
   $lines | Set-Content $man
   Write-Host "Manifest custom: wrp81.dll size=$sz sha=$sha"
+  if ($isLocalCopyForce) {
+    # The controller downloads only HTTPS URLs, while this freshly built DLL
+    # exists only on the runner. Seed its private cache; the controller checks
+    # the manifest size and SHA-256 before accepting the cached file.
+    New-Item -ItemType Directory -Force $cache | Out-Null
+    Copy-Item -LiteralPath $d -Destination (Join-Path $cache 'wrp81.dll') -Force
+    Write-Host "Seeded verified local-copy DLL into controller cache: $sz bytes, SHA-256 $sha"
+  }
 }
 
 Add-Type -TypeDefinition @'
