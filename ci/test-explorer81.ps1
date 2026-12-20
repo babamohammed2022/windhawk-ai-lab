@@ -145,6 +145,20 @@ function WaitLog($rx, $sec) {
 
 $start = Get-Date
 $env:WRP81_SEH_SELFTEST = '1'   # letto solo dalla build con guardia SEH
+if ($isLocalCopyForce) {
+  # Provide two keyboard layouts so the input indicator has an actual switcher
+  # flyout to display in the isolated hosted-runner session.
+  try {
+    $languageList = New-WinUserLanguageList -Language 'en-US'
+    $languageList.Add('en-GB')
+    Set-WinUserLanguageList -LanguageList $languageList -Force
+    Get-WinUserLanguageList | ForEach-Object {
+      "$($_.LanguageTag): $($_.InputMethodTips -join ',')"
+    } | Set-Content -Path (Join-Path $OutDir 'input-languages.txt') -Encoding UTF8
+  }
+  catch { "input-language-setup=FAIL $($_.Exception.Message)" |
+    Set-Content -Path (Join-Path $OutDir 'input-languages.txt') -Encoding UTF8 }
+}
 $p = Start-Process $exe -ArgumentList @('--manifest',$man,'--cache',$cache,'--log',$log) -PassThru
 Start-Sleep 5
 Shot '01-controller.png'
@@ -261,8 +275,17 @@ try {
         $afterWindows
       ) | Set-Content -Path (Join-Path $OutDir 'clock-click.txt') -Encoding UTF8
 
-      # Try the actual Explorer language/input indicator, not the unrelated
-      # tray-icon probe callback. Capture the desktop and window list for review.
+      # Dismiss the clock popup before testing the separate input-language
+      # indicator; otherwise its overlay can obscure the language-switch result.
+      [void][W]::SetCursorPos(5, 5)
+      [void][W]::ClickAt($clockX, $clockY)
+      Start-Sleep -Milliseconds 500
+      [void][W]::SetCursorPos(5, 5)
+      Start-Sleep -Milliseconds 250
+      Shot '03d-language-before.png'
+
+      # Click the actual Explorer language/input indicator and verify a visible
+      # popup separately from merely injecting the mouse event.
       $languageMatch = [regex]::Match($dumpText,
         '\[TrayInputIndicatorWClass\].*?rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)')
       if ($languageMatch.Success) {
@@ -274,22 +297,52 @@ try {
         $langY = [int](($langTop + $langBottom) / 2)
         $languageBefore = [W]::DumpVisibleTopLevel()
         $languageClickOk = [W]::ClickAt($langX, $langY)
-        Start-Sleep -Milliseconds 1800
+        Start-Sleep -Milliseconds 1500
+        [void][W]::SetCursorPos(5, 5)
+        Start-Sleep -Milliseconds 300
         $languageAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
         Shot '03d-language-flyout.png'
+        $languagePixels = 0
+        $beforeBitmap = [Drawing.Bitmap]::FromFile((Join-Path $OutDir '03d-language-before.png'))
+        $afterBitmap = [Drawing.Bitmap]::FromFile((Join-Path $OutDir '03d-language-flyout.png'))
+        try {
+          $x0 = [Math]::Max(0, $langLeft - 300)
+          $y0 = [Math]::Max(0, $langTop - 360)
+          $x1 = [Math]::Min($afterBitmap.Width, $langRight + 80)
+          $y1 = [Math]::Min($afterBitmap.Height, $langTop + 10)
+          for ($y = $y0; $y -lt $y1; $y++) {
+            for ($x = $x0; $x -lt $x1; $x++) {
+              $a = $beforeBitmap.GetPixel($x, $y); $b = $afterBitmap.GetPixel($x, $y)
+              $colorDelta = [Math]::Abs($a.R - $b.R) + [Math]::Abs($a.G - $b.G) + [Math]::Abs($a.B - $b.B)
+              if ($colorDelta -gt 60) { $languagePixels++ }
+            }
+          }
+        }
+        finally { $beforeBitmap.Dispose(); $afterBitmap.Dispose() }
+        $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
+        $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
         @(
           "language-click-injected=$([int]$languageClickOk)"
           "language-click-point=$langX,$langY"
+          "language-flyout-window-match=$([int]$languageWindowMatch)"
+          "language-flyout-changed-pixels=$languagePixels"
+          "language-flyout-observed=$([int]$languageFlyoutFound)"
           '--- visible windows before click ---'
           $languageBefore
           '--- visible windows after click ---'
           $languageAfter
         ) | Set-Content -Path (Join-Path $OutDir 'language-click.txt') -Encoding UTF8
+        $languageVerdict = if ($languageClickOk -and $languageFlyoutFound) {
+          'language-flyout-verdict=PASS indicator click opened a visible input-language flyout'
+        } else { 'language-flyout-verdict=FAIL click was injected but no flyout was observed' }
+        Set-Content -Path (Join-Path $OutDir 'language-flyout-verdict.txt') -Value $languageVerdict -Encoding UTF8
       }
       else {
         @('language-click-injected=0',
           'reason=TrayInputIndicatorWClass rectangle missing') |
           Set-Content -Path (Join-Path $OutDir 'language-click.txt') -Encoding UTF8
+        'language-flyout-verdict=FAIL TrayInputIndicatorWClass rectangle missing' |
+          Set-Content -Path (Join-Path $OutDir 'language-flyout-verdict.txt') -Encoding UTF8
       }
     }
   }
@@ -391,6 +444,18 @@ if ($isLocalCopyForce) {
   else {
     'clock-flyout-verdict=FAIL clock click did not open a recognized flyout' |
       Set-Content -Path (Join-Path $OutDir 'clock-flyout-verdict.txt') -Encoding UTF8
+    $verificationFailed = $true
+  }
+  $languageFile = Join-Path $OutDir 'language-flyout-verdict.txt'
+  $languageText = if (Test-Path $languageFile) { Get-Content $languageFile -Raw } else { '' }
+  if ($languageText -match 'language-flyout-verdict=PASS') {
+    Write-Host '::notice::Input-language flyout opened after clicking the tray indicator.'
+  }
+  else {
+    if (!(Test-Path $languageFile)) {
+      'language-flyout-verdict=FAIL language click probe did not run' |
+        Set-Content -Path $languageFile -Encoding UTF8
+    }
     $verificationFailed = $true
   }
   if ($verificationFailed -and $result -in 'READY','PARTIAL') { $result = 'VERIFY_FAILED' }
