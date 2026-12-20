@@ -1,8 +1,8 @@
 diff --git a/src/dllmain.cpp b/src/dllmain.cpp
-index 8b5b4c6..c874fc9 100644
+index 8b5b4c6..6cd5f8a 100644
 --- a/src/dllmain.cpp
 +++ b/src/dllmain.cpp
-@@ -4925,13 +4925,246 @@ static Fn Wrp81ResolveUxtheme(Fn* slot, LPCSTR name) noexcept {
+@@ -4925,13 +4925,276 @@ static Fn Wrp81ResolveUxtheme(Fn* slot, LPCSTR name) noexcept {
      return *slot;
  }
  
@@ -49,83 +49,115 @@ index 8b5b4c6..c874fc9 100644
 +    return pid == GetCurrentProcessId();
 +}
 +
-+static void Wrp81FillClient(HWND h, COLORREF color) noexcept {
++// The tray windows are composited with per-pixel alpha: plain GDI writes alpha=0
++// there and DWM shows the result as bright cyan. Draw into an off-screen 32-bit
++// DIB, force alpha to 0xFF, then copy it onto the window.
++template<typename Draw>
++static void Wrp81PaintOpaque(HWND h, Draw draw) noexcept {
 +    HDC dc = GetDC(h);
 +    if (dc == nullptr) return;
 +    RECT rc;
 +    GetClientRect(h, &rc);
-+    HBRUSH br = CreateSolidBrush(color);
-+    FillRect(dc, &rc, br);
-+    DeleteObject(br);
++    const int w = rc.right - rc.left;
++    const int hh = rc.bottom - rc.top;
++    if (w <= 0 || hh <= 0) {
++        ReleaseDC(h, dc);
++        return;
++    }
++    HDC mem = CreateCompatibleDC(dc);
++    BITMAPINFO bi = {};
++    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
++    bi.bmiHeader.biWidth = w;
++    bi.bmiHeader.biHeight = -hh;
++    bi.bmiHeader.biPlanes = 1;
++    bi.bmiHeader.biBitCount = 32;
++    bi.bmiHeader.biCompression = BI_RGB;
++    void* bits = nullptr;
++    HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
++    if (bmp != nullptr && bits != nullptr && mem != nullptr) {
++        HGDIOBJ old = SelectObject(mem, bmp);
++        RECT local = {0, 0, w, hh};
++        draw(mem, local);
++        GdiFlush();
++        DWORD* px = static_cast<DWORD*>(bits);
++        const size_t count = static_cast<size_t>(w) * static_cast<size_t>(hh);
++        for (size_t i = 0; i < count; ++i) {
++            px[i] |= 0xFF000000u;
++        }
++        BitBlt(dc, 0, 0, w, hh, mem, 0, 0, SRCCOPY);
++        SelectObject(mem, old);
++    }
++    if (bmp != nullptr) DeleteObject(bmp);
++    if (mem != nullptr) DeleteDC(mem);
 +    ReleaseDC(h, dc);
++}
++
++static void Wrp81FillClient(HWND h, COLORREF color) noexcept {
++    Wrp81PaintOpaque(h, [&](HDC mem, RECT rc) {
++        HBRUSH br = CreateSolidBrush(color);
++        FillRect(mem, &rc, br);
++        DeleteObject(br);
++    });
 +}
 +
 +static void Wrp81PaintText(HWND h, COLORREF bg, const wchar_t* text, int px,
 +    int weight, UINT format) noexcept {
-+    HDC dc = GetDC(h);
-+    if (dc == nullptr) return;
-+    RECT rc;
-+    GetClientRect(h, &rc);
-+    HBRUSH br = CreateSolidBrush(bg);
-+    FillRect(dc, &rc, br);
-+    DeleteObject(br);
-+    HFONT font = CreateFontW(-px, 0, 0, 0, weight, FALSE, FALSE, FALSE,
-+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-+        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
-+    HGDIOBJ old = SelectObject(dc, font);
-+    SetBkMode(dc, TRANSPARENT);
-+    SetTextColor(dc, RGB(255, 255, 255));
-+    DrawTextW(dc, text, -1, &rc, format);
-+    SelectObject(dc, old);
-+    DeleteObject(font);
-+    ReleaseDC(h, dc);
++    Wrp81PaintOpaque(h, [&](HDC mem, RECT rc) {
++        HBRUSH br = CreateSolidBrush(bg);
++        FillRect(mem, &rc, br);
++        DeleteObject(br);
++        HFONT font = CreateFontW(-px, 0, 0, 0, weight, FALSE, FALSE, FALSE,
++            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
++            ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
++        HGDIOBJ old = SelectObject(mem, font);
++        SetBkMode(mem, TRANSPARENT);
++        SetTextColor(mem, RGB(255, 255, 255));
++        DrawTextW(mem, text, -1, &rc, format);
++        SelectObject(mem, old);
++        DeleteObject(font);
++    });
 +}
 +
 +static void Wrp81PaintStart(HWND h, COLORREF bg) noexcept {
-+    HDC dc = GetDC(h);
-+    if (dc == nullptr) return;
-+    RECT rc;
-+    GetClientRect(h, &rc);
-+    HBRUSH br = CreateSolidBrush(bg);
-+    FillRect(dc, &rc, br);
-+    DeleteObject(br);
-+    // Windows 8.1 style four-pane logo, centred.
-+    const int w = rc.right - rc.left;
-+    const int hh = rc.bottom - rc.top;
-+    const int size = 20;
-+    const int gap = 2;
-+    const int x0 = (w - size) / 2;
-+    const int y0 = (hh - size) / 2;
-+    const int pane = (size - gap) / 2;
-+    HBRUSH white = CreateSolidBrush(RGB(255, 255, 255));
-+    RECT p1 = {x0, y0, x0 + pane, y0 + pane};
-+    RECT p2 = {x0 + pane + gap, y0, x0 + size, y0 + pane};
-+    RECT p3 = {x0, y0 + pane + gap, x0 + pane, y0 + size};
-+    RECT p4 = {x0 + pane + gap, y0 + pane + gap, x0 + size, y0 + size};
-+    FillRect(dc, &p1, white); FillRect(dc, &p2, white);
-+    FillRect(dc, &p3, white); FillRect(dc, &p4, white);
-+    DeleteObject(white);
-+    ReleaseDC(h, dc);
++    Wrp81PaintOpaque(h, [&](HDC mem, RECT rc) {
++        HBRUSH br = CreateSolidBrush(bg);
++        FillRect(mem, &rc, br);
++        DeleteObject(br);
++        // Windows 8.1 style four-pane logo, centred.
++        const int size = 20;
++        const int gap = 2;
++        const int x0 = (rc.right - rc.left - size) / 2;
++        const int y0 = (rc.bottom - rc.top - size) / 2;
++        const int pane = (size - gap) / 2;
++        HBRUSH white = CreateSolidBrush(RGB(255, 255, 255));
++        RECT p1 = {x0, y0, x0 + pane, y0 + pane};
++        RECT p2 = {x0 + pane + gap, y0, x0 + size, y0 + pane};
++        RECT p3 = {x0, y0 + pane + gap, x0 + pane, y0 + size};
++        RECT p4 = {x0 + pane + gap, y0 + pane + gap, x0 + size, y0 + size};
++        FillRect(mem, &p1, white); FillRect(mem, &p2, white);
++        FillRect(mem, &p3, white); FillRect(mem, &p4, white);
++        DeleteObject(white);
++    });
 +}
 +
++// Tray container: opaque background plus the overflow chevron at its left edge.
 +static void Wrp81PaintChevron(HWND h, COLORREF bg) noexcept {
-+    HDC dc = GetDC(h);
-+    if (dc == nullptr) return;
-+    RECT rc;
-+    GetClientRect(h, &rc);
-+    const int cy = (rc.bottom - rc.top) / 2;
-+    HBRUSH br = CreateSolidBrush(RGB(255, 255, 255));
-+    HGDIOBJ old = SelectObject(dc, br);
-+    HPEN pen = CreatePen(PS_SOLID, 1, RGB(255, 255, 255));
-+    HGDIOBJ oldPen = SelectObject(dc, pen);
-+    POINT tri[3] = {{rc.left + 4, cy + 3}, {rc.left + 12, cy + 3}, {rc.left + 8, cy - 3}};
-+    Polygon(dc, tri, 3);
-+    SelectObject(dc, oldPen);
-+    SelectObject(dc, old);
-+    DeleteObject(pen);
-+    DeleteObject(br);
-+    (void)bg;
-+    ReleaseDC(h, dc);
++    Wrp81PaintOpaque(h, [&](HDC mem, RECT rc) {
++        HBRUSH bgBrush = CreateSolidBrush(bg);
++        FillRect(mem, &rc, bgBrush);
++        DeleteObject(bgBrush);
++        const int cy = (rc.bottom - rc.top) / 2;
++        HBRUSH br = CreateSolidBrush(RGB(255, 255, 255));
++        HGDIOBJ old = SelectObject(mem, br);
++        HPEN pen = CreatePen(PS_SOLID, 1, RGB(255, 255, 255));
++        HGDIOBJ oldPen = SelectObject(mem, pen);
++        POINT tri[3] = {{rc.left + 4, cy + 3}, {rc.left + 12, cy + 3}, {rc.left + 8, cy - 3}};
++        Polygon(mem, tri, 3);
++        SelectObject(mem, oldPen);
++        SelectObject(mem, old);
++        DeleteObject(pen);
++        DeleteObject(br);
++    });
 +}
 +
 +static DWORD WINAPI Wrp81ForcePaintThread(LPVOID) noexcept {
@@ -160,7 +192,7 @@ index 8b5b4c6..c874fc9 100644
 +            Wrp81PaintStart(start, bg);
 +        }
 +        // Tray container, then its children on top.
-+        Wrp81FillClient(notify, bg);
++        Wrp81PaintChevron(notify, bg);
 +        HWND clock = FindWindowExW(notify, nullptr, L"TrayClockWClass", nullptr);
 +        HWND input = FindWindowExW(notify, nullptr, L"TrayInputIndicatorWClass", nullptr);
 +        HWND desk = FindWindowExW(notify, nullptr, L"TrayShowDesktopButtonWClass", nullptr);
@@ -185,8 +217,6 @@ index 8b5b4c6..c874fc9 100644
 +        if (desk != nullptr) {
 +            Wrp81FillClient(desk, RGB(190, 220, 245));
 +        }
-+        // Overflow chevron at the left edge of the notification container.
-+        Wrp81PaintChevron(notify, bg);
 +        InterlockedIncrement(&g_wrp81ForcePaintTicks);
 +        if (!logged) {
 +            logged = true;
@@ -251,7 +281,7 @@ index 8b5b4c6..c874fc9 100644
      Wrp81ThemeClassRecord(result, classList);
      char caller[160] = {0};
      DescribeLifecycleCaller(
-@@ -4942,10 +5175,10 @@ static HTHEME WINAPI Hooked_OpenThemeData(HWND hwnd, LPCWSTR classList)
+@@ -4942,10 +5205,10 @@ static HTHEME WINAPI Hooked_OpenThemeData(HWND hwnd, LPCWSTR classList)
      char line[448] = {0};
      std::snprintf(line, sizeof(line),
          "wrp81: theme OpenThemeData class=%s hwnd=%p -> hTheme=%p caller=%s "
@@ -264,7 +294,7 @@ index 8b5b4c6..c874fc9 100644
      Wrp81LogMessage(line);
      SetLastError(entryError);
      return result;
-@@ -5191,6 +5424,12 @@ static VOID WINAPI Hooked_CloseThemeData(HTHEME hTheme) noexcept {
+@@ -5191,6 +5454,12 @@ static VOID WINAPI Hooked_CloseThemeData(HTHEME hTheme) noexcept {
      const DWORD entryError = GetLastError();
      CloseThemeDataFn real = Wrp81ResolveUxtheme(&g_realCloseThemeData,
          "CloseThemeData");
@@ -277,7 +307,7 @@ index 8b5b4c6..c874fc9 100644
      if (real != nullptr) {
          real(hTheme);
      }
-@@ -6936,6 +7175,21 @@ extern "C" BOOL WINAPI Wrp81ThemeLayoutProbeImportOptional(
+@@ -6936,6 +7205,21 @@ extern "C" BOOL WINAPI Wrp81ThemeLayoutProbeImportOptional(
      return FALSE;
  }
  
@@ -299,7 +329,7 @@ index 8b5b4c6..c874fc9 100644
  extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
      static LONG state = 0;
      // 0 untried, 1 installed, 2 in progress, 3 terminal failure
-@@ -6950,6 +7204,19 @@ extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
+@@ -6950,6 +7234,19 @@ extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
          return FALSE;
      }
  
