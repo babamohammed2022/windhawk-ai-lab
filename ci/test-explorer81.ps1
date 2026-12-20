@@ -1,9 +1,11 @@
 param([string]$OutDir = "$env:TEMP\e81", [string]$CustomDll = '', [switch]$ProbeTrayIcon = $true)
+$isLocalCopyForce = $false
 $normalizedCustomDll = $CustomDll.Replace('\', '/')
 if ($normalizedCustomDll -ieq 'explorer81/custom/force/wrp81.dll' -and
     (Test-Path 'Explorer81-CPP-Edition/wrp81.dll')) {
   Write-Host 'Using the isolated Explorer81 source-copy DLL for the force matrix leg.'
   $CustomDll = 'Explorer81-CPP-Edition/wrp81.dll'
+  $isLocalCopyForce = $true
 }
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -182,6 +184,20 @@ Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$start} -ErrorA
   Select-Object TimeCreated, ProviderName, Id, Message | Format-List |
   Out-File (Join-Path $OutDir 'eventlog.txt')
 
+if ($isLocalCopyForce) {
+  $probeFile = Join-Path $OutDir 'tray-probe.txt'
+  $probeText = if (Test-Path $probeFile) { Get-Content $probeFile -Raw } else { '' }
+  if ($probeText -match 'TRAY_ICON_RECT_VERIFIED=1' -and
+      $probeText -match 'TRAY_ICON_CLICK_CALLBACK=1') {
+    'tray-verdict=PASS shell rendered the local-copy icon and delivered a click callback' |
+      Set-Content -Path (Join-Path $OutDir 'tray-verdict.txt') -Encoding UTF8
+  }
+  else {
+    'tray-verdict=FAIL local-copy icon render/click was not verified' |
+      Set-Content -Path (Join-Path $OutDir 'tray-verdict.txt') -Encoding UTF8
+    $result = 'TRAY_FAILED'
+  }
+}
 "result=$result" | Tee-Object (Join-Path $OutDir 'result.txt')
 Write-Host "::notice::Risultato: $result"
 Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
