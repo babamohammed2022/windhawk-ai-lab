@@ -114,6 +114,14 @@ public static class W {
   public static void MinimizeByTitle(string rx){
     EnumWindows((h,l)=>{if(IsWindowVisible(h)&&System.Text.RegularExpressions.Regex.IsMatch(T(h),rx,System.Text.RegularExpressions.RegexOptions.IgnoreCase))
       PostMessage(h,0x112,(IntPtr)0xF020,IntPtr.Zero);return true;},IntPtr.Zero);}
+  public static bool ClickTopLevelDialog(string titleRx,string buttonRx){
+    bool clicked=false;
+    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&System.Text.RegularExpressions.Regex.IsMatch(T(h),titleRx,System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+      EnumChildWindows(h,(c,l2)=>{if(C(c).IndexOf("Button",StringComparison.OrdinalIgnoreCase)>=0&&
+        System.Text.RegularExpressions.Regex.IsMatch(T(c),buttonRx,System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
+          PostMessage(c,0xF5,IntPtr.Zero,IntPtr.Zero);clicked=true;return false;}return true;},IntPtr.Zero);
+      return true;},IntPtr.Zero);
+    return clicked;}
   public static string Dump(uint pid){var sb=new StringBuilder();
     foreach(var h in All(pid)) sb.AppendLine(h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"'");
     return sb.ToString();}
@@ -236,6 +244,12 @@ try {
   if     (WaitLog 'SHELL_READY' 40)        { $result = 'READY' }
   elseif (LogHas 'SHELL_PARTIAL_INIT')     { $result = 'PARTIAL' }
   elseif (LogHas 'SHELL_CHILD_EXIT')       { $result = 'CRASHED' }
+  # Hosted Windows images can present a blocking paging-file warning dialog.
+  # Dismiss its explicit OK button so taskbar clicks and keyboard shortcuts reach the shell.
+  $systemPropertiesDismissed = [W]::ClickTopLevelDialog('^System Properties$', '^OK$')
+  "system-properties-dialog-dismissed=$([int]$systemPropertiesDismissed)" |
+    Set-Content -Path (Join-Path $OutDir 'system-properties-dialog.txt') -Encoding UTF8
+  if ($systemPropertiesDismissed) { Start-Sleep -Milliseconds 500 }
   Shot '03-shell.png'
   $shellPid = $null
   if ((Get-Content $log -Raw) -match 'launched experimental Explorer PID (\d+)') { $shellPid = [uint32]$Matches[1] }
