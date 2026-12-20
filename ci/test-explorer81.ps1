@@ -504,14 +504,18 @@ try {
           # selecting row 2 therefore requests a real switch to another layout.
           [void][W]::SetCursorPos(5, 5)
           $languageSelectionClicked = [W]::ClickLanguageFlyoutRow(1)
-          for ($i = 0; $i -lt 50; $i++) {
-            Start-Sleep -Milliseconds 100
-            $languageLayoutAfter = [W]::KeyboardLayout($languageTargetThread)
+          for ($i = 0; $i -lt 80; $i++) {
             $languageRequestedLayout = [W]::FlyoutProp('Wrp81.LanguageSelectedHKL')
             $languageSwitchRequestStatus = [W]::FlyoutProp('Wrp81.LanguageSwitchResult')
-            if ($languageSwitchRequestStatus -ne 0 -or
-                $languageLayoutAfter -ne $languageLayoutBefore) { break }
+            $languageLayoutAfter = [W]::KeyboardLayout($languageTargetThread)
+            if ($languageSwitchRequestStatus -eq 2) { break }
+            if ($languageSwitchRequestStatus -eq 1 -and
+                $languageRequestedLayout -ne 0 -and
+                $languageLayoutAfter -eq $languageRequestedLayout) { break }
+            Start-Sleep -Milliseconds 100
           }
+          Start-Sleep -Milliseconds 250
+          $languageLayoutAfter = [W]::KeyboardLayout($languageTargetThread)
           $languageSwitchVerified = $languageSelectionClicked -and
             ($languageSwitchRequestStatus -eq 1) -and
             ($languageLayoutAfter -eq $languageRequestedLayout) -and
@@ -521,6 +525,7 @@ try {
             'language-switch-trigger=flyout-row-2'
             "language-test-target-window-ready=$([int]$languageTargetWindowReady)"
             "language-test-target-window-focused=$([int]$languageTargetWindowFocused)"
+            "language-test-window-thread=$([W]::LanguageTargetWindowThread())"
             "language-switch-target-thread=$languageTargetThread"
             ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
             ('language-switch-hkl-requested=0x{0:X16}' -f $languageRequestedLayout)
