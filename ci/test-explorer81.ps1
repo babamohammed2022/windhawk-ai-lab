@@ -128,6 +128,19 @@ try {
   if ($shellPid) {
     $before = [W]::DumpDetail($shellPid)
     $before | Out-File (Join-Path $OutDir 'shell-windows-before-probe.txt')
+    # The Explorer 8.1 Start button is an existing child of Shell_TrayWnd.
+    # Assert its visibility and non-zero bounds; do not create a duplicate.
+    $startLine = [regex]::Match($before, '(?m)^\s*[0-9a-fA-F]+ \[Start\].*$').Value
+    $startRect = [regex]::Match($startLine, 'vis=1 rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)')
+    $startVisible = $false
+    if ($startRect.Success) {
+      $startVisible = ([int]$startRect.Groups[3].Value -gt [int]$startRect.Groups[1].Value) -and
+                      ([int]$startRect.Groups[4].Value -gt [int]$startRect.Groups[2].Value)
+    }
+    @("existing_start_hwnd_found=$([bool]$startLine)",
+      "visible_with_nonzero_bounds=$startVisible",
+      "start_window=$startLine") | Set-Content (Join-Path $OutDir 'start-button.txt')
+    if (-not $startVisible) { throw 'pulsante Start esistente non visibile o senza dimensioni (vedi start-button.txt)' }
     $beforeCount = 0
     [regex]::Matches($before, 'tbcount=(\d+)') | ForEach-Object { $beforeCount += [int]$_.Groups[1].Value }
     $probeAdded = $false
