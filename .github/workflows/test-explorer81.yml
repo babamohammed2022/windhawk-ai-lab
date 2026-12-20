@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
-        variant: [orig-build, trayfix, nocomp]
+        variant: [nocomp, force]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

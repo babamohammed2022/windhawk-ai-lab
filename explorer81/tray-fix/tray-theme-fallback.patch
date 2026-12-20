@@ -1,8 +1,8 @@
 diff --git a/src/dllmain.cpp b/src/dllmain.cpp
-index 8b5b4c6..0f2e68f 100644
+index 8b5b4c6..c874fc9 100644
 --- a/src/dllmain.cpp
 +++ b/src/dllmain.cpp
-@@ -4925,13 +4925,59 @@ static Fn Wrp81ResolveUxtheme(Fn* slot, LPCSTR name) noexcept {
+@@ -4925,13 +4925,246 @@ static Fn Wrp81ResolveUxtheme(Fn* slot, LPCSTR name) noexcept {
      return *slot;
  }
  
@@ -34,6 +34,188 @@ index 8b5b4c6..0f2e68f 100644
 +        (hTheme == g_wrp81SpareTheme[0] || hTheme == g_wrp81SpareTheme[1]);
 +}
 +
++#ifdef WRP81_FORCE_PAINT_TRAY
++// ---- FORCED tray paint workaround ------------------------------------------
++// explorer 8.1 on a Win10/11 host creates the tray windows but never paints
++// them (white blocks, no clock text, no Start glyph). This thread draws them
++// directly with GDI from outside the tray's own thread. It is a visual
++// workaround: it does not make the notification area functional.
++static LONG g_wrp81ForcePaintStarted = 0;
++static volatile LONG g_wrp81ForcePaintTicks = 0;
++
++static bool Wrp81OwnWindow(HWND h) noexcept {
++    DWORD pid = 0;
++    GetWindowThreadProcessId(h, &pid);
++    return pid == GetCurrentProcessId();
++}
++
++static void Wrp81FillClient(HWND h, COLORREF color) noexcept {
++    HDC dc = GetDC(h);
++    if (dc == nullptr) return;
++    RECT rc;
++    GetClientRect(h, &rc);
++    HBRUSH br = CreateSolidBrush(color);
++    FillRect(dc, &rc, br);
++    DeleteObject(br);
++    ReleaseDC(h, dc);
++}
++
++static void Wrp81PaintText(HWND h, COLORREF bg, const wchar_t* text, int px,
++    int weight, UINT format) noexcept {
++    HDC dc = GetDC(h);
++    if (dc == nullptr) return;
++    RECT rc;
++    GetClientRect(h, &rc);
++    HBRUSH br = CreateSolidBrush(bg);
++    FillRect(dc, &rc, br);
++    DeleteObject(br);
++    HFONT font = CreateFontW(-px, 0, 0, 0, weight, FALSE, FALSE, FALSE,
++        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
++        CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
++    HGDIOBJ old = SelectObject(dc, font);
++    SetBkMode(dc, TRANSPARENT);
++    SetTextColor(dc, RGB(255, 255, 255));
++    DrawTextW(dc, text, -1, &rc, format);
++    SelectObject(dc, old);
++    DeleteObject(font);
++    ReleaseDC(h, dc);
++}
++
++static void Wrp81PaintStart(HWND h, COLORREF bg) noexcept {
++    HDC dc = GetDC(h);
++    if (dc == nullptr) return;
++    RECT rc;
++    GetClientRect(h, &rc);
++    HBRUSH br = CreateSolidBrush(bg);
++    FillRect(dc, &rc, br);
++    DeleteObject(br);
++    // Windows 8.1 style four-pane logo, centred.
++    const int w = rc.right - rc.left;
++    const int hh = rc.bottom - rc.top;
++    const int size = 20;
++    const int gap = 2;
++    const int x0 = (w - size) / 2;
++    const int y0 = (hh - size) / 2;
++    const int pane = (size - gap) / 2;
++    HBRUSH white = CreateSolidBrush(RGB(255, 255, 255));
++    RECT p1 = {x0, y0, x0 + pane, y0 + pane};
++    RECT p2 = {x0 + pane + gap, y0, x0 + size, y0 + pane};
++    RECT p3 = {x0, y0 + pane + gap, x0 + pane, y0 + size};
++    RECT p4 = {x0 + pane + gap, y0 + pane + gap, x0 + size, y0 + size};
++    FillRect(dc, &p1, white); FillRect(dc, &p2, white);
++    FillRect(dc, &p3, white); FillRect(dc, &p4, white);
++    DeleteObject(white);
++    ReleaseDC(h, dc);
++}
++
++static void Wrp81PaintChevron(HWND h, COLORREF bg) noexcept {
++    HDC dc = GetDC(h);
++    if (dc == nullptr) return;
++    RECT rc;
++    GetClientRect(h, &rc);
++    const int cy = (rc.bottom - rc.top) / 2;
++    HBRUSH br = CreateSolidBrush(RGB(255, 255, 255));
++    HGDIOBJ old = SelectObject(dc, br);
++    HPEN pen = CreatePen(PS_SOLID, 1, RGB(255, 255, 255));
++    HGDIOBJ oldPen = SelectObject(dc, pen);
++    POINT tri[3] = {{rc.left + 4, cy + 3}, {rc.left + 12, cy + 3}, {rc.left + 8, cy - 3}};
++    Polygon(dc, tri, 3);
++    SelectObject(dc, oldPen);
++    SelectObject(dc, old);
++    DeleteObject(pen);
++    DeleteObject(br);
++    (void)bg;
++    ReleaseDC(h, dc);
++}
++
++static DWORD WINAPI Wrp81ForcePaintThread(LPVOID) noexcept {
++    Wrp81LogMessage("wrp81: force-paint tray thread started\r\n");
++    bool logged = false;
++    for (;;) {
++        Sleep(400);
++        HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
++        if (tray == nullptr || !Wrp81OwnWindow(tray) || !IsWindowVisible(tray)) {
++            continue;
++        }
++        HWND start = FindWindowExW(tray, nullptr, L"Start", nullptr);
++        HWND notify = FindWindowExW(tray, nullptr, L"TrayNotifyWnd", nullptr);
++        if (notify == nullptr) {
++            continue;
++        }
++        // Taskbar colour: sample an empty part of the bar, fall back to blue.
++        COLORREF bg = RGB(26, 130, 215);
++        HDC tdc = GetDC(tray);
++        if (tdc != nullptr) {
++            RECT trc;
++            GetClientRect(tray, &trc);
++            const COLORREF sample = GetPixel(tdc, trc.right - 200, 4);
++            if (sample != CLR_INVALID && sample != RGB(255, 255, 255) &&
++                sample != RGB(0, 0, 0)) {
++                bg = sample;
++            }
++            ReleaseDC(tray, tdc);
++        }
++        // Start button.
++        if (start != nullptr) {
++            Wrp81PaintStart(start, bg);
++        }
++        // Tray container, then its children on top.
++        Wrp81FillClient(notify, bg);
++        HWND clock = FindWindowExW(notify, nullptr, L"TrayClockWClass", nullptr);
++        HWND input = FindWindowExW(notify, nullptr, L"TrayInputIndicatorWClass", nullptr);
++        HWND desk = FindWindowExW(notify, nullptr, L"TrayShowDesktopButtonWClass", nullptr);
++        if (clock != nullptr) {
++            SYSTEMTIME st;
++            GetLocalTime(&st);
++            wchar_t timeBuf[32] = {0};
++            wchar_t dateBuf[32] = {0};
++            GetTimeFormatW(LOCALE_USER_DEFAULT, TIME_NOSECONDS, &st, nullptr, timeBuf, 32);
++            GetDateFormatW(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, dateBuf, 32);
++            wchar_t both[80] = {0};
++            std::swprintf(both, 80, L"%ls\n%ls", timeBuf, dateBuf);
++            Wrp81PaintText(clock, bg, both, 12, FW_NORMAL,
++                DT_CENTER | DT_VCENTER | DT_WORDBREAK | DT_NOPREFIX);
++        }
++        if (input != nullptr) {
++            wchar_t lang[16] = {0};
++            GetLocaleInfoW(LOCALE_USER_DEFAULT, LOCALE_SABBREVLANGNAME, lang, 16);
++            Wrp81PaintText(input, bg, lang, 12, FW_NORMAL,
++                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
++        }
++        if (desk != nullptr) {
++            Wrp81FillClient(desk, RGB(190, 220, 245));
++        }
++        // Overflow chevron at the left edge of the notification container.
++        Wrp81PaintChevron(notify, bg);
++        InterlockedIncrement(&g_wrp81ForcePaintTicks);
++        if (!logged) {
++            logged = true;
++            char line[200] = {0};
++            std::snprintf(line, sizeof(line),
++                "wrp81: force-paint tray active start=%p notify=%p clock=%p "
++                "input=%p desk=%p bg=0x%06lX\r\n",
++                reinterpret_cast<void*>(start), reinterpret_cast<void*>(notify),
++                reinterpret_cast<void*>(clock), reinterpret_cast<void*>(input),
++                reinterpret_cast<void*>(desk), static_cast<unsigned long>(bg));
++            Wrp81LogMessage(line);
++        }
++    }
++    return 0;
++}
++
++static void Wrp81StartForcePaint() noexcept {
++    if (InterlockedCompareExchange(&g_wrp81ForcePaintStarted, 1, 0) != 0) {
++        return;
++    }
++    HANDLE t = CreateThread(nullptr, 0, Wrp81ForcePaintThread, nullptr, 0, nullptr);
++    if (t != nullptr) {
++        CloseHandle(t);
++    } else {
++        Wrp81LogMessage("wrp81: force-paint tray CreateThread FAILED\r\n");
++    }
++}
++#endif
++
  static HTHEME WINAPI Hooked_OpenThemeData(HWND hwnd, LPCWSTR classList)
      noexcept {
      const DWORD entryError = GetLastError();
@@ -45,6 +227,11 @@ index 8b5b4c6..0f2e68f 100644
 +    DWORD error = GetLastError();
 +    const char* spareNote = "";
 +    const int spareSlot = Wrp81SpareThemeSlot(classList);
++#ifdef WRP81_FORCE_PAINT_TRAY
++    if (spareSlot == 0) {
++        Wrp81StartForcePaint();
++    }
++#endif
 +    if (spareSlot >= 0 && real != nullptr) {
 +        if (result != nullptr) {
 +            if (g_wrp81SpareTheme[spareSlot] == nullptr) {
@@ -64,7 +251,7 @@ index 8b5b4c6..0f2e68f 100644
      Wrp81ThemeClassRecord(result, classList);
      char caller[160] = {0};
      DescribeLifecycleCaller(
-@@ -4942,10 +4988,10 @@ static HTHEME WINAPI Hooked_OpenThemeData(HWND hwnd, LPCWSTR classList)
+@@ -4942,10 +5175,10 @@ static HTHEME WINAPI Hooked_OpenThemeData(HWND hwnd, LPCWSTR classList)
      char line[448] = {0};
      std::snprintf(line, sizeof(line),
          "wrp81: theme OpenThemeData class=%s hwnd=%p -> hTheme=%p caller=%s "
@@ -77,7 +264,7 @@ index 8b5b4c6..0f2e68f 100644
      Wrp81LogMessage(line);
      SetLastError(entryError);
      return result;
-@@ -5191,6 +5237,12 @@ static VOID WINAPI Hooked_CloseThemeData(HTHEME hTheme) noexcept {
+@@ -5191,6 +5424,12 @@ static VOID WINAPI Hooked_CloseThemeData(HTHEME hTheme) noexcept {
      const DWORD entryError = GetLastError();
      CloseThemeDataFn real = Wrp81ResolveUxtheme(&g_realCloseThemeData,
          "CloseThemeData");
@@ -90,7 +277,7 @@ index 8b5b4c6..0f2e68f 100644
      if (real != nullptr) {
          real(hTheme);
      }
-@@ -6936,6 +6988,21 @@ extern "C" BOOL WINAPI Wrp81ThemeLayoutProbeImportOptional(
+@@ -6936,6 +7175,21 @@ extern "C" BOOL WINAPI Wrp81ThemeLayoutProbeImportOptional(
      return FALSE;
  }
  
@@ -112,7 +299,7 @@ index 8b5b4c6..0f2e68f 100644
  extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
      static LONG state = 0;
      // 0 untried, 1 installed, 2 in progress, 3 terminal failure
-@@ -6950,6 +7017,19 @@ extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
+@@ -6950,6 +7204,19 @@ extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
          return FALSE;
      }
  
