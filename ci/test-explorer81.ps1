@@ -28,6 +28,7 @@ public static class W {
   [DllImport("user32")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
   static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
   static string C(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,256);return s.ToString();}
@@ -72,6 +73,9 @@ public static class W {
       if(clicked) return true;
     }
     return false;}
+  public static void PressWinSpace(){
+    keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0x20,0,0,UIntPtr.Zero);
+    keybd_event(0x20,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero); }
 }
 '@
 
@@ -134,7 +138,22 @@ if ($existingLayouts -notcontains '00000410') {
   $preload.Flush()
 }
 $preload.Dispose()
-"temporary_italian_layout_added=$([bool]$addedLayoutValue)`nadded_value_name=$addedLayoutValue`nexisting_layouts=$($existingLayouts -join ',')" | Set-Content (Join-Path $OutDir 'input-layout-test.txt')
+$originalUserLanguageList = $null
+$languageListConfigured = $false
+$languageListNote = 'Set-WinUserLanguageList unavailable'
+try {
+  if (Get-Command Set-WinUserLanguageList -ErrorAction Stop) {
+    $originalUserLanguageList = Get-WinUserLanguageList
+    $testUserLanguageList = Get-WinUserLanguageList
+    if (@($testUserLanguageList | ForEach-Object { $_.LanguageTag }) -notcontains 'it-IT') {
+      $testUserLanguageList.Add('it-IT')
+    }
+    Set-WinUserLanguageList -LanguageList $testUserLanguageList -Force -ErrorAction Stop
+    $languageListConfigured = $true
+    $languageListNote = 'user input language list updated'
+  }
+} catch { $languageListNote = $_.Exception.Message }
+"temporary_italian_layout_added=$([bool]$addedLayoutValue)`nadded_value_name=$addedLayoutValue`nexisting_layouts=$($existingLayouts -join ',')`nuser_language_list_configured=$languageListConfigured`nuser_language_list_note=$languageListNote" | Set-Content (Join-Path $OutDir 'input-layout-test.txt')
 
 $result = 'FAIL'
 try {
@@ -195,6 +214,9 @@ try {
       Start-Sleep 3
       [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'language-flyout-windows.txt')
       Shot '05-language-flyout.png'
+      [W]::PressWinSpace()
+      Start-Sleep 3
+      Shot '06-language-winspace.png'
     }
     finally {
       [void][TrayIconProbe]::Remove()
@@ -224,6 +246,9 @@ $trayReg.Flush(); $trayReg.Dispose()
 if ($addedLayoutValue) {
   $preload = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($preloadPath, $true)
   if ($preload) { $preload.DeleteValue($addedLayoutValue, $false); $preload.Flush(); $preload.Dispose() }
+}
+if ($languageListConfigured -and $originalUserLanguageList) {
+  Set-WinUserLanguageList -LanguageList $originalUserLanguageList -Force -ErrorAction SilentlyContinue
 }
 
 # Recovery: Restore Native Explorer (sempre, anche dopo un crash)
