@@ -17,6 +17,27 @@ public static class Explorer81TrayRectProbe {
   }
   [StructLayout(LayoutKind.Sequential)]
   public struct Rect { public int left, top, right, bottom; }
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+  public struct NotifyIconData {
+    public uint cbSize;
+    public IntPtr hWnd;
+    public uint uID;
+    public uint uFlags;
+    public uint uCallbackMessage;
+    public IntPtr hIcon;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=128)] public string szTip;
+    public uint dwState;
+    public uint dwStateMask;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=256)] public string szInfo;
+    public uint uTimeoutOrVersion;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=64)] public string szInfoTitle;
+    public uint dwInfoFlags;
+    public Guid guidItem;
+    public IntPtr hBalloonIcon;
+  }
+  [DllImport("shell32.dll", ExactSpelling=true)]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  public static extern bool Shell_NotifyIcon(uint message, ref NotifyIconData data);
   [DllImport("shell32.dll", ExactSpelling=true)]
   public static extern int Shell_NotifyIconGetRect(
     ref NotifyIconIdentifier identifier, out Rect iconLocation);
@@ -47,6 +68,14 @@ try {
   $lines.Add("pid=$PID")
   $lines.Add("probe_hwnd=0x$($hwnd.ToInt64().ToString('X'))")
   $lines.Add("probe_uid=$($identifier.uID)")
+  $data = New-Object Explorer81TrayRectProbe+NotifyIconData
+  $data.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($data)
+  $data.hWnd = $hwnd
+  $data.uID = $identifier.uID
+  $data.uFlags = 0x4 # NIF_TIP; a modify succeeds only if the shell has the icon.
+  $data.szTip = $icon.Text
+  $modifyAccepted = [Explorer81TrayRectProbe]::Shell_NotifyIcon(1, [ref]$data)
+  $lines.Add("SHELL_NOTIFYICON_MODIFY_ACCEPTED=$([int]$modifyAccepted)")
   $deadline = [DateTime]::UtcNow.AddSeconds(8)
   $verified = $false
   do {
@@ -54,18 +83,14 @@ try {
     $rect = New-Object Explorer81TrayRectProbe+Rect
     $hr = [Explorer81TrayRectProbe]::Shell_NotifyIconGetRect([ref]$identifier, [ref]$rect)
     if ($hr -eq 0 -and $rect.right -gt $rect.left -and $rect.bottom -gt $rect.top) {
-      $lines.Add(('SHELL_NOTIFYICON_GETRECT_HRESULT=0x{0:X8}' -f $hr))
-      $lines.Add("SHELL_NOTIFYICON_RECT=$($rect.left),$($rect.top),$($rect.right),$($rect.bottom)")
-      $lines.Add('TRAY_ICON_RECT_VERIFIED=1')
       $verified = $true
       break
     }
     Start-Sleep -Milliseconds 200
   } while ([DateTime]::UtcNow -lt $deadline)
-  if (!$verified) {
-    $lines.Add(('SHELL_NOTIFYICON_GETRECT_HRESULT=0x{0:X8}' -f $hr))
-    $lines.Add('TRAY_ICON_RECT_VERIFIED=0')
-  }
+  $lines.Add(('SHELL_NOTIFYICON_GETRECT_HRESULT=0x{0:X8}' -f $hr))
+  $lines.Add("SHELL_NOTIFYICON_RECT=$($rect.left),$($rect.top),$($rect.right),$($rect.bottom)")
+  $lines.Add("TRAY_ICON_RECT_VERIFIED=$([int]$verified)")
   $lines | Set-Content -Path $StatusPath -Encoding UTF8
   while (!(Test-Path $StopPath)) {
     [System.Windows.Forms.Application]::DoEvents()
