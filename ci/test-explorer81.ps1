@@ -152,6 +152,40 @@ try {
   [W]::Minimize($cpid); Start-Sleep 3
   Shot '03b-tray.png'
   if ($shellPid) { [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt') }
+  if ($isLocalCopyForce) {
+    $clockVerdict = 'clock-verdict=FAIL clock window or screenshot missing'
+    $clockPixels = -1
+    $shellDumpPath = Join-Path $OutDir 'shell-windows.txt'
+    $trayShotPath = Join-Path $OutDir '03b-tray.png'
+    if ((Test-Path $shellDumpPath) -and (Test-Path $trayShotPath)) {
+      $dumpText = Get-Content $shellDumpPath -Raw
+      $match = [regex]::Match($dumpText,
+        '\[TrayClockWClass\].*?rect=(-?\d+),(-?\d+),(-?\d+),(-?\d+)')
+      if ($match.Success) {
+        $left = [int]$match.Groups[1].Value; $top = [int]$match.Groups[2].Value
+        $right = [int]$match.Groups[3].Value; $bottom = [int]$match.Groups[4].Value
+        $bitmap = [Drawing.Bitmap]::FromFile($trayShotPath)
+        try {
+          $left = [Math]::Max(0, $left); $top = [Math]::Max(0, $top)
+          $right = [Math]::Min($bitmap.Width, $right); $bottom = [Math]::Min($bitmap.Height, $bottom)
+          $counts = @{}
+          for ($y = $top; $y -lt $bottom; $y++) {
+            for ($x = $left; $x -lt $right; $x++) {
+              $key = $bitmap.GetPixel($x, $y).ToArgb().ToString()
+              if ($counts.ContainsKey($key)) { $counts[$key]++ } else { $counts[$key] = 1 }
+            }
+          }
+          $area = [Math]::Max(0, ($right - $left) * ($bottom - $top))
+          $dominant = if ($counts.Count) { ($counts.Values | Measure-Object -Maximum).Maximum } else { 0 }
+          $clockPixels = $area - [int]$dominant
+          if ($clockPixels -gt 100) { $clockVerdict = 'clock-verdict=PASS visible clock glyph pixels detected' }
+        }
+        finally { $bitmap.Dispose() }
+      }
+    }
+    @($clockVerdict, "clock-nondominant-pixels=$clockPixels") |
+      Set-Content -Path (Join-Path $OutDir 'clock-verdict.txt') -Encoding UTF8
+  }
 }
 catch { Write-Host "::error::$_" }
 finally {
@@ -185,6 +219,7 @@ Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$start} -ErrorA
   Out-File (Join-Path $OutDir 'eventlog.txt')
 
 if ($isLocalCopyForce) {
+  $verificationFailed = $false
   $probeFile = Join-Path $OutDir 'tray-probe.txt'
   $probeText = if (Test-Path $probeFile) { Get-Content $probeFile -Raw } else { '' }
   if ($probeText -match 'TRAY_ICON_RECT_VERIFIED=1' -and
@@ -195,8 +230,21 @@ if ($isLocalCopyForce) {
   else {
     'tray-verdict=FAIL local-copy icon render/click was not verified' |
       Set-Content -Path (Join-Path $OutDir 'tray-verdict.txt') -Encoding UTF8
-    $result = 'TRAY_FAILED'
+    $verificationFailed = $true
   }
+  $clockFile = Join-Path $OutDir 'clock-verdict.txt'
+  $clockText = if (Test-Path $clockFile) { Get-Content $clockFile -Raw } else { '' }
+  if ($clockText -match 'clock-verdict=PASS') {
+    Write-Host '::notice::TrayClockWClass visible text pixels verified.'
+  }
+  else {
+    if (!(Test-Path $clockFile)) {
+      'clock-verdict=FAIL clock pixel probe did not run' |
+        Set-Content -Path $clockFile -Encoding UTF8
+    }
+    $verificationFailed = $true
+  }
+  if ($verificationFailed -and $result -in 'READY','PARTIAL') { $result = 'VERIFY_FAILED' }
 }
 "result=$result" | Tee-Object (Join-Path $OutDir 'result.txt')
 Write-Host "::notice::Risultato: $result"

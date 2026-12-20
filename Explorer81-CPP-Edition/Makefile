@@ -1,6 +1,10 @@
 CXX := C:/Users/Ryzen/Desktop/w64devkit/bin/g++.exe
 WINDRES := C:/Users/Ryzen/Desktop/w64devkit/bin/windres.exe
 CXXFLAGS := -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++
+# The Win8.1 TrayClockWClass otherwise remains a white blank on current hosts.
+# Paint time/date on the shell's existing clock HWND, but do not synthesize
+# non-interactive placeholder glyphs in empty notification toolbars.
+TRAY_CLOCK_FLAGS := -DWRP81_FORCE_PAINT_TRAY -DWRP81_FORCE_PAINT_TRAY_NO_EMPTY_GLYPHS
 LDFLAGS := -shared
 
 .PHONY: all clean patch tools tests dist sandbox-payload crash-capture
@@ -11,7 +15,7 @@ wrp81_start_sprite.o: src/wrp81_start_sprite.rc src/win81_start_sprite.png
 	$(WINDRES) -I src -i src/wrp81_start_sprite.rc -O coff -o $@
 
 wrp81.dll: src/dllmain.cpp src/com_hooks.cpp src/com_hooks.h src/apvisual_stub.h src/diagnostic_classes.h src/desktop_probe.h src/desktop_context_probe.h src/win81_start_sprite.png src/wrp81_start_sprite.rc wrp81_start_sprite.o wrp81.def
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ src/dllmain.cpp src/com_hooks.cpp wrp81_start_sprite.o wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32
+	$(CXX) $(CXXFLAGS) $(TRAY_CLOCK_FLAGS) $(LDFLAGS) -o $@ src/dllmain.cpp src/com_hooks.cpp wrp81_start_sprite.o wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32
 
 settingsyncpolicy.dll: src/settingsyncpolicy.cpp settingsyncpolicy.def
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -o $@ src/settingsyncpolicy.cpp settingsyncpolicy.def
