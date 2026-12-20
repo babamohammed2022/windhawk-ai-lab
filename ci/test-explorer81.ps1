@@ -1,0 +1,94 @@
+param([string]$OutDir = "$env:TEMP\e81")
+$ErrorActionPreference = 'Continue'
+New-Item -ItemType Directory -Force $OutDir | Out-Null
+$log   = Join-Path $OutDir 'controller.log'
+$cache = Join-Path $OutDir 'cache'
+$exe   = (Resolve-Path 'explorer81/explorer81_controller.exe').Path
+$man   = (Resolve-Path 'explorer81/manifest.txt').Path
+
+Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class W {
+  delegate bool EP(IntPtr h, IntPtr l);
+  [DllImport("user32")] static extern bool EnumWindows(EP cb, IntPtr l);
+  [DllImport("user32")] static extern bool EnumChildWindows(IntPtr p, EP cb, IntPtr l);
+  [DllImport("user32")] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+  static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
+  static string C(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,256);return s.ToString();}
+  static List<IntPtr> All(uint pid){
+    var r=new List<IntPtr>();
+    EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);
+      if(p==pid&&IsWindowVisible(h)){r.Add(h);EnumChildWindows(h,(c,l2)=>{r.Add(c);return true;},IntPtr.Zero);}
+      return true;},IntPtr.Zero);
+    return r;}
+  public static string Dump(uint pid){var sb=new StringBuilder();
+    foreach(var h in All(pid)) sb.AppendLine(h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"'");
+    return sb.ToString();}
+  // BM_CLICK via PostMessage: non blocca se il pulsante apre un MessageBox modale
+  public static bool Click(uint pid,string rx){
+    foreach(var h in All(pid)){
+      if(C(h).IndexOf("Button",StringComparison.OrdinalIgnoreCase)>=0 &&
+         System.Text.RegularExpressions.Regex.IsMatch(T(h),rx,System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
+        PostMessage(h,0xF5,IntPtr.Zero,IntPtr.Zero);return true;}}
+    return false;}
+}
+'@
+
+function Shot($name) {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $bmp.Save((Join-Path $OutDir $name)); $g.Dispose(); $bmp.Dispose()
+}
+function LogHas($rx) { (Test-Path $log) -and ((Get-Content $log -Raw) -match $rx) }
+function WaitLog($rx, $sec) {
+  $t = [Diagnostics.Stopwatch]::StartNew()
+  while ($t.Elapsed.TotalSeconds -lt $sec) { if (LogHas $rx) { return $true }; Start-Sleep 1 }
+  return $false
+}
+
+$start = Get-Date
+$p = Start-Process $exe -ArgumentList @('--manifest',$man,'--cache',$cache,'--log',$log) -PassThru
+Start-Sleep 5
+Shot '01-controller.png'
+$cpid = [uint32]$p.Id
+[W]::Dump($cpid) | Tee-Object -FilePath (Join-Path $OutDir 'controls.txt')
+
+$result = 'FAIL'
+try {
+  if (-not [W]::Click($cpid, 'Prepare'))  { throw 'pulsante Prepare non trovato (vedi controls.txt)' }
+  if (-not (WaitLog 'Prepare complete: OK' 90)) { throw 'Prepare non completato' }
+
+  if (-not [W]::Click($cpid, 'Use Experimental')) { throw 'pulsante Use Experimental non trovato' }
+  Start-Sleep 3
+  Shot '02-warning.png'
+  [W]::Dump($cpid) | Out-File (Join-Path $OutDir 'controls-after-click.txt')
+  [void][W]::Click($cpid, '^(Yes|OK|Continue|Proceed|S.)$')   # dialogo di avviso Alpha 2
+
+  if     (WaitLog 'SHELL_READY' 40)        { $result = 'READY' }
+  elseif (LogHas 'SHELL_PARTIAL_INIT')     { $result = 'PARTIAL' }
+  elseif (LogHas 'SHELL_CHILD_EXIT')       { $result = 'CRASHED' }
+  Shot '03-shell.png'
+}
+catch { Write-Host "::error::$_" }
+
+# Recovery: Restore Native Explorer (sempre, anche dopo un crash)
+[void][W]::Click($cpid, 'Restore')
+Start-Sleep 5
+Shot '04-restored.png'
+
+Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=$start} -ErrorAction SilentlyContinue |
+  Where-Object { $_.ProviderName -in 'Windows Error Reporting','Application Error','Microsoft-Windows-Winlogon' } |
+  Select-Object TimeCreated, ProviderName, Id, Message | Format-List |
+  Out-File (Join-Path $OutDir 'eventlog.txt')
+
+"result=$result" | Tee-Object (Join-Path $OutDir 'result.txt')
+Write-Host "::notice::Risultato: $result"
+Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+if ($result -notin 'READY','PARTIAL') { exit 1 }

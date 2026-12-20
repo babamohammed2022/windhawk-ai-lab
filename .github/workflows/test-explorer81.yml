@@ -1,0 +1,41 @@
+name: Explorer8.1 shell test
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['explorer81/**', 'ci/test-explorer81.ps1', '.github/workflows/test-explorer81.yml']
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verifica SHA-256 del controller
+        shell: pwsh
+        run: |
+          $exp = (Get-FileHash explorer81/explorer81_controller.exe -Algorithm SHA256).Hash.ToLower()
+          if ($exp -ne 'a8fcd75a7a9345f2074213aeecbb85ef01f78e366f712a0192a9601794d660f7') { throw "hash controller diverso: $exp" }
+
+      - name: Info sistema
+        shell: pwsh
+        run: |
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber, Version | Format-List | Out-String
+          Get-Process explorer -ErrorAction SilentlyContinue | Select-Object Id, Path
+
+      - name: Test controller + shell sperimentale
+        shell: pwsh
+        run: ./ci/test-explorer81.ps1 -OutDir "$env:RUNNER_TEMP\e81"
+
+      - name: Upload risultati
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer81-${{ matrix.os }}
+          path: ${{ runner.temp }}/e81/*
+          retention-days: 14
