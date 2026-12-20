@@ -271,6 +271,18 @@ if ($isLocalCopyForce) {
     }
     $verificationFailed = $true
   }
+  $clickFile = Join-Path $OutDir 'clock-click.txt'
+  $clickText = if (Test-Path $clickFile) { Get-Content $clickFile -Raw } else { '' }
+  if ($clickText -match 'clock-click-injected=1' -and
+      $clickText -match 'clock-flyout-window-match=1') {
+    'clock-flyout-verdict=PASS click opened ClockFlyoutWindow' |
+      Set-Content -Path (Join-Path $OutDir 'clock-flyout-verdict.txt') -Encoding UTF8
+  }
+  else {
+    'clock-flyout-verdict=FAIL clock click did not open a recognized flyout' |
+      Set-Content -Path (Join-Path $OutDir 'clock-flyout-verdict.txt') -Encoding UTF8
+    $verificationFailed = $true
+  }
   if ($verificationFailed -and $result -in 'READY','PARTIAL') { $result = 'VERIFY_FAILED' }
 }
 "result=$result" | Tee-Object (Join-Path $OutDir 'result.txt')
