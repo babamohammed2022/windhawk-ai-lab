@@ -37,6 +37,8 @@ public static class W {
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
   static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
   static string C(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,256);return s.ToString();}
   static List<IntPtr> All(uint pid){
@@ -67,6 +69,13 @@ public static class W {
          System.Text.RegularExpressions.Regex.IsMatch(T(h),rx,System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
         PostMessage(h,0xF5,IntPtr.Zero,IntPtr.Zero);return true;}}
     return false;}
+  public static bool ClickAt(int x,int y){
+    if(!SetCursorPos(x,y))return false;
+    mouse_event(0x0002,0,0,0,UIntPtr.Zero); mouse_event(0x0004,0,0,0,UIntPtr.Zero); return true;}
+  public static string DumpVisibleTopLevel(){var sb=new StringBuilder();
+    EnumWindows((h,l)=>{if(IsWindowVisible(h)){RC r;GetWindowRect(h,out r);
+      sb.AppendLine(h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"' rect="+r.L+","+r.T+","+r.R+","+r.B);}
+      return true;},IntPtr.Zero);return sb.ToString();}
 }
 '@
 
@@ -185,6 +194,24 @@ try {
     }
     @($clockVerdict, "clock-nondominant-pixels=$clockPixels") |
       Set-Content -Path (Join-Path $OutDir 'clock-verdict.txt') -Encoding UTF8
+    if ($match.Success -and $shellPid) {
+      $clockX = [int](($left + $right) / 2); $clockY = [int](($top + $bottom) / 2)
+      $beforeWindows = [W]::DumpVisibleTopLevel()
+      $clockClickOk = [W]::ClickAt($clockX, $clockY)
+      Start-Sleep -Milliseconds 1800
+      $afterWindows = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
+      Shot '03c-clock-flyout.png'
+      $flyoutFound = $afterWindows -match '(?i)ClockFlyoutWindow|Calendar|Date.?and.?Time|DatePicker|Flyout'
+      @(
+        "clock-click-injected=$([int]$clockClickOk)"
+        "clock-click-point=$clockX,$clockY"
+        "clock-flyout-window-match=$([int]$flyoutFound)"
+        '--- visible windows before click ---'
+        $beforeWindows
+        '--- visible windows after click ---'
+        $afterWindows
+      ) | Set-Content -Path (Join-Path $OutDir 'clock-click.txt') -Encoding UTF8
+    }
   }
 }
 catch { Write-Host "::error::$_" }
