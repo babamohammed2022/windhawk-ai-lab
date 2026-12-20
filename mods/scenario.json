@@ -1,42 +1,28 @@
 {
   "modFile": "mods/active_mod.wh.cpp",
   "restartExplorerOnLoad": false,
-  "warmupSeconds": 20,
+  "warmupSeconds": 24,
   "openTestWindows": false,
   "settings": {
     "debugLog": true,
-    "panelColor": "0096BB"
+    "taskbarSkin": "win81",
+    "enablePrivateTray": true,
+    "showLanguageIndicator": true,
+    "showLanguageIndicatorSingleLayout": true,
+    "languageFlyoutFollowAccent": true,
+    "useOriginalBatteryFlyout": false,
+    "keepOverlayAbove": true
   },
   "actions": [
-    {
-      "type": "screenshot",
-      "name": "01-shell-desktop.png"
-    },
-    {
-      "type": "assert",
-      "name": "taskbar-present",
-      "expect": "present",
-      "family": "taskbar"
-    },
-    {
-      "type": "assert",
-      "name": "start-menu-window-created",
-      "expect": "present",
-      "classes": [
-        "Win81_Update3_StartMenu_WndClass",
-        "Wh81U3StartMenuFlyout"
-      ],
-      "visibility": "any"
-    },
-    {
-      "type": "assert",
-      "name": "charms-bar-rail-created",
-      "expect": "present",
-      "classes": [
-        "Win8CharmsMod8102",
-        "WhCharmsBarPortRail"
-      ],
-      "visibility": "any"
-    }
+    {"type": "screenshot", "name": "01-taskbar-win81.png"},
+    {"type": "move", "x": -90, "y": -18},
+    {"type": "wait", "ms": 700},
+    {"type": "screenshot", "name": "02-language-indicator-hover.png"},
+    {"type": "click", "x": -90, "y": -18},
+    {"type": "wait", "ms": 900},
+    {"type": "assert", "name": "win81-language-flyout-visible", "expect": "present", "classes": ["WH_Taskbar81LanguageFlyout"], "visibility": "visible", "requiresInputHook": false, "screenshotOnFailure": true, "screenshot": "language-flyout-not-open.png"},
+    {"type": "screenshot", "name": "03-win81-language-flyout.png"},
+    {"type": "key_escape"},
+    {"type": "screenshot", "name": "04-taskbar-after-flyout.png"}
   ]
 }
