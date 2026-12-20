@@ -135,9 +135,14 @@ public static class W {
   public static bool ClickAt(int x,int y){
     if(!SetCursorPos(x,y))return false;
     mouse_event(0x0002,0,0,0,UIntPtr.Zero); mouse_event(0x0004,0,0,0,UIntPtr.Zero); return true;}
-  public static void PressWinSpace(){
-    keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0x20,0,0,UIntPtr.Zero);
-    keybd_event(0x20,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero);}
+  public static void BeginWinSpace(){
+    keybd_event(0x5B,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(80);
+    keybd_event(0x20,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(80);
+    keybd_event(0x20,0,2,UIntPtr.Zero);
+  }
+  public static void EndWinKey(){
+    System.Threading.Thread.Sleep(80); keybd_event(0x5B,0,2,UIntPtr.Zero);
+  }
   public static void PressEscape(){ keybd_event(0x1B,0,0,UIntPtr.Zero); keybd_event(0x1B,0,2,UIntPtr.Zero); }
   public static bool ClickInputIndicatorButton(uint pid){
     bool clicked=false;
@@ -411,15 +416,18 @@ try {
           # Final fallback only after the physical and child-button click paths.
           # The active layout was reset to US above, so this chord must really
           # switch to the installed UK layout and expose the system input flyout.
-          [W]::PressWinSpace()
-          Start-Sleep -Milliseconds 1800
+          # Windows keeps the Win+Space selector open only while Win remains
+          # held. Capture it before releasing the modifier or the flyout closes.
+          [void][W]::SetCursorPos(5, 5)
+          [W]::BeginWinSpace()
+          Start-Sleep -Milliseconds 700
           $languageWindowAfter = [W]::DumpVisibleTopLevel()
           $languageNewPopup = Has-NewLanguagePopup $languageBefore $languageWindowAfter
-          $languageOpenMethod = 'Win+Space after forcing US layout'
-          [void][W]::SetCursorPos(5, 5)
-          Start-Sleep -Milliseconds 300
+          $languageOpenMethod = 'Win+Space held for screenshot after forcing US layout'
           $languageAfter = $languageWindowAfter + [W]::DumpDetail($shellPid)
           Shot '03d-language-flyout.png'
+          [W]::EndWinKey()
+          Start-Sleep -Milliseconds 200
           $languagePixels = Count-ChangedPixels `
             (Join-Path $OutDir '03d-language-before.png') `
             (Join-Path $OutDir '03d-language-flyout.png') `
