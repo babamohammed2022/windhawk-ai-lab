@@ -9,6 +9,41 @@ if ($normalizedCustomDll -ieq 'explorer81/custom/force/wrp81.dll' -and
 }
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $OutDir | Out-Null
+if ($isLocalCopyForce) {
+  # Build the source-copy DLL with the pinned upstream toolchain. The force
+  # matrix then tests precisely this DLL, rather than a stale checked-in build.
+  $toolRoot = Join-Path $env:TEMP 'w64devkit-2.12.1'
+  $compiler = Get-ChildItem $toolRoot -Filter g++.exe -Recurse -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+  if (!$compiler) {
+    $archive = Join-Path $env:TEMP 'w64devkit-x64-2.12.1.7z.exe'
+    $url = 'https://github.com/skeeto/w64devkit/releases/download/v2.12.1/w64devkit-x64-2.12.1.7z.exe'
+    Invoke-WebRequest -Uri $url -OutFile $archive
+    $toolSha = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+    if ($toolSha -ne '4b83a2d99084cd47a63d7845cfcf6cb21423a2b941ef59f7b17d152d82e3333a') {
+      throw "w64devkit SHA-256 mismatch: $toolSha"
+    }
+    $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
+    if (!(Test-Path $sevenZip)) { $sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source }
+    New-Item -ItemType Directory -Force -Path $toolRoot | Out-Null
+    & $sevenZip x -y "-o$toolRoot" $archive | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "w64devkit extraction failed: $LASTEXITCODE" }
+    $compiler = Get-ChildItem $toolRoot -Filter g++.exe -Recurse |
+      Select-Object -First 1
+  }
+  if (!$compiler) { throw 'Pinned w64devkit g++.exe not found after extraction' }
+  $windres = Join-Path $compiler.Directory.FullName 'windres.exe'
+  Push-Location 'Explorer81-CPP-Edition'
+  try {
+    & $windres -I src -i src/wrp81_start_sprite.rc -O coff -o wrp81_start_sprite.o
+    if ($LASTEXITCODE -ne 0) { throw "windres failed: $LASTEXITCODE" }
+    & $compiler.FullName -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++ -DWRP81_FORCE_PAINT_TRAY -DWRP81_FORCE_PAINT_TRAY_NO_EMPTY_GLYPHS -shared -o wrp81.dll src/dllmain.cpp src/com_hooks.cpp wrp81_start_sprite.o wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lole32 -luuid
+    if ($LASTEXITCODE -ne 0) { throw "wrp81.dll build failed: $LASTEXITCODE" }
+  }
+  finally { Pop-Location }
+  Copy-Item 'Explorer81-CPP-Edition/wrp81.dll' (Join-Path $OutDir 'wrp81-built.dll') -Force
+  Write-Host "Built source-copy wrp81.dll with $($compiler.FullName)"
+}
 $log   = Join-Path $OutDir 'controller.log'
 $cache = Join-Path $OutDir 'cache'
 $exe   = (Resolve-Path 'explorer81/explorer81_controller.exe').Path
