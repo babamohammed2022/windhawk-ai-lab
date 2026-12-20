@@ -90,6 +90,7 @@ public static class W {
   [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
   [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extraInfo);
+  [DllImport("user32.dll", EntryPoint="LoadKeyboardLayoutW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)] static extern IntPtr LoadKeyboardLayoutW(string id, uint flags);
   static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
   static string C(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,256);return s.ToString();}
   static List<IntPtr> All(uint pid){
@@ -355,6 +356,10 @@ try {
         $langX = [int](($langLeft + $langRight) / 2)
         $langY = [int](($langTop + $langBottom) / 2)
         $languageBefore = [W]::DumpVisibleTopLevel()
+        # Reset to the US layout so Win+Space must actually switch to the UK layout.
+        [void][W]::LoadKeyboardLayoutW('00000409', 0x00000101)
+        Start-Sleep -Milliseconds 300
+        $languageNewPopup = $false
         $languageClickOk = [W]::ClickAt($langX, $langY)
         Start-Sleep -Milliseconds 1500
         [void][W]::SetCursorPos(5, 5)
@@ -390,25 +395,34 @@ try {
         }
         if (-not $languageFlyoutFound) {
           # Final fallback only after the physical and child-button click paths.
+          # The active layout was reset to US above, so this chord must really
+          # switch to the installed UK layout and expose the system input flyout.
           [W]::PressWinSpace()
-          Start-Sleep -Milliseconds 1200
+          Start-Sleep -Milliseconds 1800
+          $languageWindowAfter = [W]::DumpVisibleTopLevel()
+          $languageNewPopup = Has-NewLanguagePopup $languageBefore $languageWindowAfter
+          $languageOpenMethod = 'Win+Space after forcing US layout'
           [void][W]::SetCursorPos(5, 5)
           Start-Sleep -Milliseconds 300
-          $languageAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
+          $languageAfter = $languageWindowAfter + [W]::DumpDetail($shellPid)
           Shot '03d-language-flyout.png'
           $languagePixels = Count-ChangedPixels `
             (Join-Path $OutDir '03d-language-before.png') `
             (Join-Path $OutDir '03d-language-flyout.png') `
             ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
-          $languageWindowMatch = Has-NewLanguagePopup $languageBefore $languageAfter
+          $languageWindowMatch = $languageNewPopup
+          # The host console has already been minimized. Some Windows builds
+          # paint the language switcher inside the existing Input Experience
+          # CoreWindow, so allow a sufficiently large change in the flyout area;
+          # the uploaded screenshot is still subject to a separate visual check.
           $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
-          $languageOpenMethod = 'Win+Space fallback after indicator click'
         }
         @(
           "language-click-injected=$([int]$languageClickOk)"
           "language-click-point=$langX,$langY"
           "language-child-button-bmclick=$([int]$languageChildClickOk)"
           "language-open-method=$languageOpenMethod"
+          "language-new-popup-window=$([int]$languageNewPopup)"
           "language-flyout-window-match=$([int]$languageWindowMatch)"
           "language-flyout-changed-pixels=$languagePixels"
           "language-flyout-observed=$([int]$languageFlyoutFound)"
