@@ -1,5 +1,6 @@
 param([string]$OutDir = "$env:TEMP\e81", [string]$CustomDll = '', [switch]$ProbeTrayIcon = $true)
-if ($CustomDll -match '(^|[\\/])explorer81[\\/]custom[\\/]force[\\/]wrp81\.dll$' -and
+$normalizedCustomDll = $CustomDll.Replace('\', '/')
+if ($normalizedCustomDll -ieq 'explorer81/custom/force/wrp81.dll' -and
     (Test-Path 'Explorer81-CPP-Edition/wrp81.dll')) {
   Write-Host 'Using the isolated Explorer81 source-copy DLL for the force matrix leg.'
   $CustomDll = 'Explorer81-CPP-Edition/wrp81.dll'
