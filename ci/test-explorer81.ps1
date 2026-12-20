@@ -73,9 +73,10 @@ public static class W {
       if(clicked) return true;
     }
     return false;}
-  public static void PressWinSpace(){
+  public static void BeginWinSpace(){
     keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0x20,0,0,UIntPtr.Zero);
-    keybd_event(0x20,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero); }
+    keybd_event(0x20,0,2,UIntPtr.Zero); }
+  public static void EndWin(){ keybd_event(0x5B,0,2,UIntPtr.Zero); }
 }
 '@
 
@@ -214,9 +215,9 @@ try {
       Start-Sleep 3
       [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'language-flyout-windows.txt')
       Shot '05-language-flyout.png'
-      [W]::PressWinSpace()
-      Start-Sleep 3
-      Shot '06-language-winspace.png'
+      [W]::BeginWinSpace()
+      try { Start-Sleep 1; Shot '06-language-winspace.png' }
+      finally { [W]::EndWin() }
     }
     finally {
       [void][TrayIconProbe]::Remove()
