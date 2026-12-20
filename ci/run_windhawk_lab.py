@@ -545,10 +545,13 @@ def ensure_windhawk_installed() -> dict:
                 raise RuntimeError(f"Could not download the Windhawk installer: {last_error}")
 
         log(f"Installing Windhawk Portable to {WINDHAWK_DIR} ...")
-        subprocess.run(
-            [WINDHAWK_INSTALLER_CACHE, "/S", "/PORTABLE", f"/D={WINDHAWK_DIR}"],
-            check=True,
-        )
+        portable_args = [WINDHAWK_INSTALLER_CACHE, "/S", "/PORTABLE"]
+        # In 2.0 the compiler is an explicit installer component; the setup accepts
+        # the same switch in portable mode as in standard mode.
+        if (WINDHAWK_VERSION or "").startswith("2."):
+            portable_args.append("/DEVTOOLS")
+        portable_args.append(f"/D={WINDHAWK_DIR}")
+        subprocess.run(portable_args, check=True)
 
     engine_inis = glob.glob(os.path.join(WINDHAWK_DIR, "**", "engine.ini"), recursive=True)
     clangs = glob.glob(os.path.join(WINDHAWK_DIR, "**", "clang++.exe"), recursive=True)
