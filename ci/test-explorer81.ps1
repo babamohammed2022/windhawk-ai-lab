@@ -25,6 +25,18 @@ public static class W {
       if(p==pid&&IsWindowVisible(h)){r.Add(h);EnumChildWindows(h,(c,l2)=>{r.Add(c);return true;},IntPtr.Zero);}
       return true;},IntPtr.Zero);
     return r;}
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out RC r);
+  [StructLayout(LayoutKind.Sequential)] public struct RC { public int L,T,R,B; }
+  static void Walk(IntPtr h,int d,StringBuilder sb){
+    RC r; GetWindowRect(h,out r);
+    sb.AppendLine(new string(' ',d*2)+h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"' vis="+(IsWindowVisible(h)?1:0)+" rect="+r.L+","+r.T+","+r.R+","+r.B);
+    EnumChildWindows(h,(c,l)=>{ IntPtr par=GetParent(c); if(par==h) Walk(c,d+1,sb); return true;},IntPtr.Zero);}
+  [DllImport("user32")] static extern IntPtr GetParent(IntPtr h);
+  public static string DumpDetail(uint pid){var sb=new StringBuilder();
+    EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p); if(p==pid) Walk(h,0,sb); return true;},IntPtr.Zero);
+    return sb.ToString();}
+  public static void Minimize(uint pid){
+    EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p); if(p==pid&&IsWindowVisible(h)) PostMessage(h,0x112,(IntPtr)0xF020,IntPtr.Zero); return true;},IntPtr.Zero);}
   public static string Dump(uint pid){var sb=new StringBuilder();
     foreach(var h in All(pid)) sb.AppendLine(h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"'");
     return sb.ToString();}
@@ -75,6 +87,11 @@ try {
   elseif (LogHas 'SHELL_PARTIAL_INIT')     { $result = 'PARTIAL' }
   elseif (LogHas 'SHELL_CHILD_EXIT')       { $result = 'CRASHED' }
   Shot '03-shell.png'
+  $shellPid = $null
+  if ((Get-Content $log -Raw) -match 'launched experimental Explorer PID (\d+)') { $shellPid = [uint32]$Matches[1] }
+  [W]::Minimize($cpid); Start-Sleep 3
+  Shot '03b-tray.png'
+  if ($shellPid) { [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt') }
 }
 catch { Write-Host "::error::$_" }
 
