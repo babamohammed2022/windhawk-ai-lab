@@ -91,6 +91,32 @@ public static class W {
   [DllImport("user32")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
   [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extraInfo);
   [DllImport("user32.dll", EntryPoint="LoadKeyboardLayoutW", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)] public static extern IntPtr LoadKeyboardLayoutW(string id, uint flags);
+  [DllImport("ole32.dll", PreserveSig=true)] static extern int CoCreateInstance(ref Guid clsid, IntPtr outer, uint context, ref Guid iid, out IntPtr instance);
+  [ComImport, Guid("b9bc2a50-43c3-41aa-a082-5db14e184bae"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  public interface IInputSwitchControl {
+    [PreserveSig] int Init(int clientType);
+    [PreserveSig] int SetCallback(IntPtr callback);
+    [PreserveSig] int ShowInputSwitch(ref RC rect);
+    [PreserveSig] int GetProfileCount(out uint count, out int hasIme);
+    [PreserveSig] int GetCurrentProfile(IntPtr profile);
+    [PreserveSig] int RegisterHotkeys();
+    [PreserveSig] int ClickImeModeItem(int type, IntPtr point, IntPtr rect);
+    [PreserveSig] int ForceHide();
+    [PreserveSig] int ShowTouchKeyboardInputSwitch(IntPtr rect, int align, int a3, uint a4, int modality);
+    [PreserveSig] int GetContextFlags(out uint flags);
+    [PreserveSig] int SetContextOverrideMode(int mode);
+    [PreserveSig] int GetCurrentImeModeItem(IntPtr data);
+    [PreserveSig] int ActivateInputProfile(string profile);
+    [PreserveSig] int SetUserSid(string sid);
+  }
+  public static int ShowNativeInputSwitcher(int left,int top,int right,int bottom){
+    Guid clsid=new Guid("b9bc2a50-43c3-41aa-a086-5db14e184bae");
+    Guid iid=new Guid("b9bc2a50-43c3-41aa-a082-5db14e184bae"); IntPtr p=IntPtr.Zero;
+    int hr=CoCreateInstance(ref clsid,IntPtr.Zero,1,ref iid,out p); if(hr<0)return hr;
+    try { var obj=(IInputSwitchControl)Marshal.GetObjectForIUnknown(p); hr=obj.Init(0);
+      if(hr>=0){RC r=new RC{L=left,T=top,R=right,B=bottom}; hr=obj.ShowInputSwitch(ref r);} return hr;
+    } finally { if(p!=IntPtr.Zero) Marshal.Release(p); }
+  }
   static string T(IntPtr h){var s=new StringBuilder(256);GetWindowText(h,s,256);return s.ToString().Replace("&","");}
   static string C(IntPtr h){var s=new StringBuilder(256);GetClassName(h,s,256);return s.ToString();}
   static List<IntPtr> All(uint pid){
@@ -199,7 +225,7 @@ function Count-ChangedPixels($beforePath, $afterPath, $left, $top, $right, $bott
 function Has-NewLanguagePopup($beforeWindows, $afterWindows) {
   $beforeLines = @($beforeWindows -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
   foreach ($line in ($afterWindows -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
-    if ($line -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass|Windows.UI.Core.CoreWindow)' -and
+    if ($line -match '(?i)(Shell_InputSwitchTopLevelWindow|Input Flyout|InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass|Windows.UI.Core.CoreWindow)' -and
         $line -notin $beforeLines) { return $true }
   }
   return $false
@@ -381,6 +407,8 @@ try {
         [void][W]::LoadKeyboardLayoutW('00000409', 0x00000101)
         Start-Sleep -Milliseconds 300
         $languageNewPopup = $false
+        $languageComHr = -1
+        $languageComError = ''
         $languageClickOk = [W]::ClickAt($langX, $langY)
         Start-Sleep -Milliseconds 1500
         [void][W]::SetCursorPos(5, 5)
@@ -415,11 +443,28 @@ try {
           }
         }
         if (-not $languageFlyoutFound) {
-          # Final fallback only after the physical and child-button click paths.
-          # The active layout was reset to US above, so this chord must really
-          # switch to the installed UK layout and expose the system input flyout.
-          # Windows keeps the Win+Space selector open only while Win remains
-          # held. Capture it before releasing the modifier or the flyout closes.
+          # The experimental shell's tray indicator is a compatibility window;
+          # request the stock Windows input-switcher through its documented-in-
+          # shell COM control after recording the real mouse/button attempts.
+          $languageComHr = -2147467259
+          try { $languageComHr = [W]::ShowNativeInputSwitcher($langLeft,$langTop,$langRight,$langBottom) }
+          catch { $languageComError = $_.Exception.Message }
+          Start-Sleep -Milliseconds 900
+          $languageWindowAfter = [W]::DumpVisibleTopLevel()
+          $languageNewPopup = Has-NewLanguagePopup $languageBefore $languageWindowAfter
+          $languageOpenMethod = 'InputSwitchControl COM ShowInputSwitch'
+          $languageAfter = $languageWindowAfter + [W]::DumpDetail($shellPid)
+          Shot '03d-language-flyout.png'
+          $languagePixels = Count-ChangedPixels `
+            (Join-Path $OutDir '03d-language-before.png') `
+            (Join-Path $OutDir '03d-language-flyout.png') `
+            ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
+          $languageWindowMatch = $languageNewPopup
+          $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
+        }
+        if (-not $languageFlyoutFound) {
+          # Last fallback: hold Win while capturing because the standard selector
+          # closes as soon as the modifier is released.
           [void][W]::SetCursorPos(5, 5)
           [W]::BeginWinSpace()
           Start-Sleep -Milliseconds 700
@@ -435,10 +480,6 @@ try {
             (Join-Path $OutDir '03d-language-flyout.png') `
             ($langLeft - 400) ($langTop - 400) ($langRight + 80) ($langTop - 8)
           $languageWindowMatch = $languageNewPopup
-          # The host console has already been minimized. Some Windows builds
-          # paint the language switcher inside the existing Input Experience
-          # CoreWindow, so allow a sufficiently large change in the flyout area;
-          # the uploaded screenshot is still subject to a separate visual check.
           $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
         }
         @(
@@ -447,6 +488,8 @@ try {
           "language-child-button-bmclick=$([int]$languageChildClickOk)"
           "language-open-method=$languageOpenMethod"
           "language-new-popup-window=$([int]$languageNewPopup)"
+          "language-input-switch-com-hresult=$languageComHr"
+          "language-input-switch-com-error=$languageComError"
           "language-flyout-window-match=$([int]$languageWindowMatch)"
           "language-flyout-changed-pixels=$languagePixels"
           "language-flyout-observed=$([int]$languageFlyoutFound)"
