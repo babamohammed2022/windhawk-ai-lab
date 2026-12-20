@@ -1,0 +1,11 @@
+[2026-12-20T15:36:21.046] [INFO] Controller started. Manifest='D:\a\_temp\e81\manifest-custom.txt' Cache='D:\a\_temp\e81\cache' Log='D:\a\_temp\e81\controller.log'
+[2026-12-20T15:36:21.046] [INFO] Scope: per-session only. No %WINDIR%, HKLM, or Winlogon\Shell changes are made.
+[2026-12-20T15:36:21.048] [INFO] Crash logger installed: pre-opened handle, VEH+UEF, allocation-free fixed buffer
+[2026-12-20T15:36:21.048] [INFO] Current shell: PID 6420 image='C:\Windows\explorer.exe'
+[2026-12-20T15:36:21.048] [ERROR] Manifest error: Manifest line 9: expected exactly: <size> <sha256> <https-url> <relative-path>
+[2026-12-20T15:36:29.840] [INFO] User clicked Prepare Files
+[2026-12-20T15:36:29.842] [ERROR] Manifest error: Manifest line 9: expected exactly: <size> <sha256> <https-url> <relative-path>
+[2026-12-20T15:38:00.245] [INFO] User clicked Restore Native Explorer
+[2026-12-20T15:38:00.245] [INFO] Restore pre-owner: pid=6420 image='C:\Windows\explorer.exe' classification=native
+[2026-12-20T15:38:00.245] [INFO] Restore no-op: native Explorer already owns the shell (PID 6420)
+[2026-12-20T15:38:00.247] [INFO] Restore native Explorer: succeeded
