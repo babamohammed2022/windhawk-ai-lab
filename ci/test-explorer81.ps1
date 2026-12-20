@@ -83,6 +83,10 @@ public static class W {
   [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
   static IntPtr languageTargetWindow=IntPtr.Zero;
   static readonly ManualResetEvent languageTargetReady=new ManualResetEvent(false);
+  const uint LanguageTargetQueryMessage=0x0571;
+  delegate IntPtr LanguageTargetWndProc(IntPtr h,uint m,IntPtr w,IntPtr l);
+  static IntPtr languageTargetOldWndProc=IntPtr.Zero;
+  static readonly LanguageTargetWndProc languageTargetWndProc=TargetWindowProc;
   [DllImport("user32")] static extern bool EnumWindows(EP cb, IntPtr l);
   [DllImport("user32")] static extern bool EnumChildWindows(IntPtr p, EP cb, IntPtr l);
   [DllImport("user32")] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -95,6 +99,9 @@ public static class W {
   [DllImport("user32", EntryPoint="CreateWindowExW", CharSet=CharSet.Unicode)] static extern IntPtr CreateWindowEx(uint exStyle,string cls,string title,uint style,int x,int y,int w,int h,IntPtr parent,IntPtr menu,IntPtr instance,IntPtr param);
   [DllImport("user32")] static extern bool ShowWindow(IntPtr h,int cmd);
   [DllImport("user32")] static extern bool UpdateWindow(IntPtr h);
+  [DllImport("user32", EntryPoint="SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h,int index,IntPtr value);
+  [DllImport("user32", EntryPoint="CallWindowProcW")] static extern IntPtr CallWindowProc(IntPtr proc,IntPtr h,uint m,IntPtr w,IntPtr l);
+  [DllImport("user32", EntryPoint="SendMessageW")] static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
   [DllImport("user32", EntryPoint="GetMessageW")] static extern int GetMessage(out MSG m,IntPtr h,uint min,uint max);
   [DllImport("user32", EntryPoint="TranslateMessage")] static extern bool TranslateMessage(ref MSG m);
   [DllImport("user32", EntryPoint="DispatchMessageW")] static extern IntPtr DispatchMessage(ref MSG m);
@@ -157,12 +164,24 @@ public static class W {
   public static bool ClickAt(int x,int y){
     if(!SetCursorPos(x,y))return false;
     mouse_event(0x0002,0,0,0,UIntPtr.Zero); mouse_event(0x0004,0,0,0,UIntPtr.Zero); return true;}
+  static IntPtr TargetWindowProc(IntPtr h,uint m,IntPtr w,IntPtr l){
+    if(m==LanguageTargetQueryMessage)return GetKeyboardLayout(0);
+    return CallWindowProc(languageTargetOldWndProc,h,m,w,l);
+  }
+  public static ulong TargetKeyboardLayout(){
+    if(languageTargetWindow==IntPtr.Zero)return 0;
+    return unchecked((ulong)SendMessage(languageTargetWindow,LanguageTargetQueryMessage,IntPtr.Zero,IntPtr.Zero).ToInt64());
+  }
   public static bool StartLanguageTargetWindow(){
     var t=new Thread(()=>{
       languageTargetWindow=CreateWindowEx(0,"EDIT","Input language test target",
         0x00CF0000|0x10000000|0x00000004,50,50,360,150,IntPtr.Zero,IntPtr.Zero,
         GetModuleHandle(null),IntPtr.Zero);
-      if(languageTargetWindow!=IntPtr.Zero){ShowWindow(languageTargetWindow,5);UpdateWindow(languageTargetWindow);}
+      if(languageTargetWindow!=IntPtr.Zero){
+        languageTargetOldWndProc=SetWindowLongPtr(languageTargetWindow,-4,
+          Marshal.GetFunctionPointerForDelegate(languageTargetWndProc));
+        ShowWindow(languageTargetWindow,5);UpdateWindow(languageTargetWindow);
+      }
       languageTargetReady.Set(); MSG m;
       while(GetMessage(out m,IntPtr.Zero,0,0)>0){TranslateMessage(ref m);DispatchMessage(ref m);}
     });
@@ -451,7 +470,7 @@ try {
         # Snapshot the focused input thread before the indicator click. The
         # injected shell's hook captures this same foreground target on WM_LBUTTONDOWN.
         $languageTargetThread = [W]::LanguageTargetThread($shellPid)
-        $languageLayoutBefore = [W]::KeyboardLayout($languageTargetThread)
+        $languageLayoutBefore = [W]::TargetKeyboardLayout()
         $languageClickOk = [W]::ClickAt($langX, $langY)
         Start-Sleep -Milliseconds 1500
         [void][W]::SetCursorPos(5, 5)
@@ -497,6 +516,7 @@ try {
         $languageSelectionClicked = $false
         $languageLayoutAfter = $languageLayoutBefore
         $languageRequestedLayout = [uint64]0
+        $languageLayoutCrossProcess = [uint64]0
         $languageSwitchRequestStatus = [uint64]0
         $languageSwitchVerified = $false
         if ($languageClickVerified -and $languageTargetThread -ne 0) {
@@ -507,7 +527,7 @@ try {
           for ($i = 0; $i -lt 80; $i++) {
             $languageRequestedLayout = [W]::FlyoutProp('Wrp81.LanguageSelectedHKL')
             $languageSwitchRequestStatus = [W]::FlyoutProp('Wrp81.LanguageSwitchResult')
-            $languageLayoutAfter = [W]::KeyboardLayout($languageTargetThread)
+            $languageLayoutAfter = [W]::TargetKeyboardLayout()
             if ($languageSwitchRequestStatus -eq 2) { break }
             if ($languageSwitchRequestStatus -eq 1 -and
                 $languageRequestedLayout -ne 0 -and
@@ -515,7 +535,8 @@ try {
             Start-Sleep -Milliseconds 100
           }
           Start-Sleep -Milliseconds 250
-          $languageLayoutAfter = [W]::KeyboardLayout($languageTargetThread)
+          $languageLayoutAfter = [W]::TargetKeyboardLayout()
+          $languageLayoutCrossProcess = [W]::KeyboardLayout($languageTargetThread)
           $languageSwitchVerified = $languageSelectionClicked -and
             ($languageSwitchRequestStatus -eq 1) -and
             ($languageLayoutAfter -eq $languageRequestedLayout) -and
@@ -530,6 +551,7 @@ try {
             ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
             ('language-switch-hkl-requested=0x{0:X16}' -f $languageRequestedLayout)
             ('language-switch-hkl-after=0x{0:X16}' -f $languageLayoutAfter)
+            ('language-switch-hkl-cross-process=0x{0:X16}' -f $languageLayoutCrossProcess)
             "language-switch-request-status=$languageSwitchRequestStatus"
             "language-switch-row-clicked=$([int]$languageSelectionClicked)"
             "language-switch-observed=$([int]$languageSwitchVerified)"
@@ -619,6 +641,7 @@ try {
           ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
           ('language-switch-hkl-requested=0x{0:X16}' -f $languageRequestedLayout)
           ('language-switch-hkl-after=0x{0:X16}' -f $languageLayoutAfter)
+          ('language-switch-hkl-cross-process=0x{0:X16}' -f $languageLayoutCrossProcess)
           "language-switch-request-status=$languageSwitchRequestStatus"
           "language-switch-verified=$([int]$languageSwitchVerified)"
           "language-hotkey-verified=$([int]$languageHotkeyVerified)"
