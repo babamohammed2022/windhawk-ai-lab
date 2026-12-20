@@ -38,51 +38,8 @@ public static class W {
       return true;},IntPtr.Zero);
     return r;}
   [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out RC r);
-  [DllImport("user32")] static extern bool GetClientRect(IntPtr h, out RC r);
-  [DllImport("user32")] static extern int MapWindowPoints(IntPtr from, IntPtr to, ref RC r, uint count);
-  [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
-  [DllImport("user32")] static extern IntPtr FindWindow(string cls, string title);
-  [DllImport("user32")] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
   [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct RC { public int L,T,R,B; }
-  static void Place(IntPtr h, IntPtr p, int x, int y, int w, int ht, StringBuilder sb) {
-    if (h == IntPtr.Zero) return;
-    SetWindowPos(h, IntPtr.Zero, x, y, w, ht, 0x0014);
-    sb.AppendLine("place hwnd="+h.ToInt64().ToString("x")+" class="+C(h)+" rect="+x+","+y+","+(x+w)+","+(y+ht));
-  }
-  public static string ExpandExistingTray() {
-    var sb=new StringBuilder();
-    IntPtr tray=FindWindow("Shell_TrayWnd",null);
-    IntPtr notify=FindWindowEx(tray,IntPtr.Zero,"TrayNotifyWnd",null);
-    IntPtr rebar=FindWindowEx(tray,IntPtr.Zero,"ReBarWindow32",null);
-    if(tray==IntPtr.Zero||notify==IntPtr.Zero) return "tray/notify missing";
-    RC tr; GetClientRect(tray,out tr);
-    int taskH=tr.B-tr.T, desired=Math.Min(256,Math.Max(220,tr.R/4));
-    int left=tr.R-desired;
-    Place(notify,tray,left,0,desired,taskH,sb);
-    if(rebar!=IntPtr.Zero) Place(rebar,tray,50,0,left-50,taskH,sb);
-    IntPtr arrow=FindWindowEx(notify,IntPtr.Zero,"Button",null);
-    IntPtr clock=FindWindowEx(notify,IntPtr.Zero,"TrayClockWClass",null);
-    IntPtr desk=FindWindowEx(notify,IntPtr.Zero,"TrayShowDesktopButtonWClass",null);
-    IntPtr input=FindWindowEx(notify,IntPtr.Zero,"TrayInputIndicatorWClass",null);
-    IntPtr pager=FindWindowEx(notify,IntPtr.Zero,"SysPager",null);
-    IntPtr sys=FindWindowEx(notify,IntPtr.Zero,"ToolbarWindow32","System Promoted Notification Area");
-    IntPtr user=pager==IntPtr.Zero?IntPtr.Zero:FindWindowEx(pager,IntPtr.Zero,"ToolbarWindow32",null);
-    int arrowW=13, inputW=36, clockW=70, deskW=8;
-    Place(arrow,notify,0,(taskH-38)/2,arrowW,38,sb);
-    int inputX=desired-deskW-clockW-inputW;
-    int iconsW=Math.Max(0,inputX-arrowW);
-    int userW=iconsW/2, sysW=iconsW-userW;
-    Place(pager,notify,arrowW,0,userW,taskH,sb);
-    Place(user,pager,0,0,userW,taskH,sb);
-    Place(sys,notify,arrowW+userW,0,sysW,taskH,sb);
-    Place(input,notify,inputX,(taskH-38)/2,inputW,38,sb);
-    Place(clock,notify,desired-deskW-clockW,(taskH-38)/2,clockW,38,sb);
-    Place(desk,notify,desired-deskW,0,deskW,taskH,sb);
-    // SetWindowPos delivers WM_SIZE to each existing HWND; avoid TB_AUTOSIZE,
-    // which can collapse a toolbar before its hosted buttons are enumerated.
-    return sb.ToString();
-  }
   static void Walk(IntPtr h,int d,StringBuilder sb){
     RC r; GetWindowRect(h,out r);
     string extra = C(h)=="ToolbarWindow32" ? " tbcount="+SendMessage(h,0x0418,IntPtr.Zero,IntPtr.Zero).ToInt64() : "";
@@ -169,12 +126,8 @@ try {
       $trayProbe.Visible = $true
       'NotifyIcon.Visible=true; probe icon requested through the native shell API' | Set-Content (Join-Path $OutDir 'tray-probe.txt')
       Start-Sleep 2
-      $layoutPath = Join-Path $OutDir 'tray-layout-experiment.txt'
-      1..16 | ForEach-Object {
-        [W]::ExpandExistingTray() | Set-Content $layoutPath
-        Start-Sleep -Milliseconds 250
-      }
-      Start-Sleep 1
+      'Explorer DLL is responsible for tray layout in this run' | Set-Content (Join-Path $OutDir 'tray-layout-experiment.txt')
+      Start-Sleep 4
     } catch {
       ("NotifyIcon probe failed: " + $_.Exception.Message) | Set-Content (Join-Path $OutDir 'tray-probe.txt')
     }
