@@ -1,0 +1,2 @@
+ERROR: Invalid key name.
+Type "REG QUERY /?" for usage.

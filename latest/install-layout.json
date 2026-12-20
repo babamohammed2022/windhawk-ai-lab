@@ -1,0 +1,160 @@
+{
+  "dirs": {
+    "<WH>": [
+      "command-line.txt",
+      "windhawk-cli.exe",
+      "windhawk-core.dll",
+      "windhawk-mod-elevated.exe",
+      "windhawk-mod-uiaccess.exe",
+      "windhawk-mod.exe",
+      "windhawk-ui.exe",
+      "windhawk.exe",
+      "windhawk.ini"
+    ],
+    "<WH>\\AppData": [
+      "settings.ini"
+    ],
+    "<WH>\\AppData\\Engine": [
+      "settings.ini"
+    ],
+    "<WH>\\Compiler": [
+      "LICENSE.TXT",
+      "compile_flags.txt"
+    ],
+    "<WH>\\Compiler\\aarch64-w64-mingw32": [],
+    "<WH>\\Compiler\\bin": [
+      "aarch64-w64-windows-gnu.cfg",
+      "clang++.exe",
+      "clang-20.exe",
+      "clangd.exe",
+      "i686-w64-windows-gnu.cfg",
+      "ld.lld.exe",
+      "libLLVM-20.dll",
+      "libc++.dll",
+      "libclang-cpp.dll",
+      "libunwind.dll",
+      "mingw32-common.cfg",
+      "x86_64-w64-windows-gnu.cfg"
+    ],
+    "<WH>\\Compiler\\i686-w64-mingw32": [],
+    "<WH>\\Compiler\\include": [
+      "__libunwind_config.h",
+      "_bsd_types.h",
+      "_cygwin.h",
+      "_dbdao.h",
+      "_mingw.h",
+      "_mingw_dxhelper.h",
+      "_mingw_mac.h",
+      "_mingw_off_t.h",
+      "_mingw_secapi.h",
+      "_mingw_stat64.h",
+      "_mingw_stdarg.h",
+      "_mingw_unicode.h",
+      "_timeval.h",
+      "accctrl.h",
+      "aclapi.h",
+      "aclui.h",
+      "activation.h",
+      "activation.idl",
+      "activaut.h",
+      "activaut.idl",
+      "activdbg.h",
+      "activdbg.idl",
+      "activdbg100.h",
+      "activdbg100.idl",
+      "activecf.h"
+    ],
+    "<WH>\\Compiler\\lib": [],
+    "<WH>\\Compiler\\share": [],
+    "<WH>\\Compiler\\x86_64-w64-mingw32": [],
+    "<WH>\\Engine": [],
+    "<WH>\\Engine\\2.0.0": [
+      "engine.ini"
+    ],
+    "<WH>\\ModsRuntime": [],
+    "<WH>\\ModsRuntime\\32": [
+      "libc++.whl",
+      "libunwind.whl",
+      "windhawk-mod-shim.dll"
+    ],
+    "<WH>\\ModsRuntime\\64": [
+      "libc++.whl",
+      "libunwind.whl",
+      "windhawk-mod-shim.dll"
+    ],
+    "<WH>\\ModsRuntime\\arm64": [
+      "libc++.whl",
+      "libunwind.whl",
+      "windhawk-mod-shim.dll"
+    ],
+    "<WH>\\UI": [
+      "VSCodium.VisualElementsManifest.xml",
+      "VSCodium.exe",
+      "chrome_100_percent.pak",
+      "chrome_200_percent.pak",
+      "d3dcompiler_47.dll",
+      "ffmpeg.dll",
+      "icudtl.dat",
+      "libEGL.dll",
+      "libGLESv2.dll",
+      "resources.pak",
+      "snapshot_blob.bin",
+      "v8_context_snapshot.bin",
+      "vk_swiftshader.dll",
+      "vk_swiftshader_icd.json",
+      "vulkan-1.dll"
+    ],
+    "<WH>\\UI\\bin": [
+      "codium",
+      "codium.cmd"
+    ],
+    "<WH>\\UI\\locales": [
+      "af.pak",
+      "am.pak",
+      "ar.pak",
+      "bg.pak",
+      "bn.pak",
+      "ca.pak",
+      "cs.pak",
+      "da.pak",
+      "de.pak",
+      "el.pak",
+      "en-GB.pak",
+      "en-US.pak",
+      "es-419.pak",
+      "es.pak",
+      "et.pak",
+      "fa.pak",
+      "fi.pak",
+      "fil.pak",
+      "fr.pak",
+      "gu.pak",
+      "he.pak",
+      "hi.pak",
+      "hr.pak",
+      "hu.pak",
+      "id.pak"
+    ],
+    "<WH>\\UI\\resources": []
+  },
+  "exes": [
+    "<WH>\\windhawk-cli.exe",
+    "<WH>\\windhawk-mod-elevated.exe",
+    "<WH>\\windhawk-mod-uiaccess.exe",
+    "<WH>\\windhawk-mod.exe",
+    "<WH>\\windhawk-ui.exe",
+    "<WH>\\windhawk.exe",
+    "<WH>\\Compiler\\bin\\clang++.exe",
+    "<WH>\\Compiler\\bin\\clang-20.exe",
+    "<WH>\\Compiler\\bin\\clangd.exe",
+    "<WH>\\Compiler\\bin\\ld.lld.exe",
+    "<WH>\\UI\\VSCodium.exe"
+  ],
+  "registry": {
+    "HKLM\\SOFTWARE\\Windhawk": "(missing)",
+    "HKLM\\SOFTWARE\\Windhawk\\Engine": "(missing)",
+    "HKLM\\SOFTWARE\\Windhawk\\Engine\\Mods": "(missing)",
+    "HKLM\\SOFTWARE\\Windhawk\\UI": "(missing)"
+  },
+  "service": "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\n\nThe specified service does not exist as an installed service."
+}
