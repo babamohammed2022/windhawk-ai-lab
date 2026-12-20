@@ -1,5 +1,5 @@
 diff --git a/src/dllmain.cpp b/src/dllmain.cpp
-index 8b5b4c6..a33a0e5 100644
+index 8b5b4c6..0f2e68f 100644
 --- a/src/dllmain.cpp
 +++ b/src/dllmain.cpp
 @@ -4925,13 +4925,59 @@ static Fn Wrp81ResolveUxtheme(Fn* slot, LPCSTR name) noexcept {
@@ -90,3 +90,45 @@ index 8b5b4c6..a33a0e5 100644
      if (real != nullptr) {
          real(hTheme);
      }
+@@ -6936,6 +6988,21 @@ extern "C" BOOL WINAPI Wrp81ThemeLayoutProbeImportOptional(
+     return FALSE;
+ }
+ 
++#ifdef WRP81_FORCE_NO_COMPOSITION
++// EXPERIMENT (build with -DWRP81_FORCE_NO_COMPOSITION): report DWM composition as
++// inactive so explorer 8.1 takes its opaque, non-composited taskbar/tray paint
++// path instead of the alpha/BufferedPaint path that leaves the tray area white.
++static BOOL WINAPI Hooked_IsCompositionActive() noexcept {
++    return FALSE;
++}
++static HRESULT WINAPI Hooked_DwmIsCompositionEnabled(BOOL* enabled) noexcept {
++    if (enabled != nullptr) {
++        *enabled = FALSE;
++    }
++    return S_OK;
++}
++#endif
++
+ extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
+     static LONG state = 0;
+     // 0 untried, 1 installed, 2 in progress, 3 terminal failure
+@@ -6950,6 +7017,19 @@ extern "C" BOOL WINAPI Wrp81InstallThemeLayoutProbe(HMODULE module) noexcept {
+         return FALSE;
+     }
+ 
++#ifdef WRP81_FORCE_NO_COMPOSITION
++    {
++        void* compPrev = nullptr;
++        const bool a1 = PatchImport(module, "uxtheme.dll", "IsCompositionActive", 0, false,
++            reinterpret_cast<void*>(&Hooked_IsCompositionActive), &compPrev) && compPrev;
++        compPrev = nullptr;
++        const bool a2 = PatchImport(module, "dwmapi.dll", "DwmIsCompositionEnabled", 0, false,
++            reinterpret_cast<void*>(&Hooked_DwmIsCompositionEnabled), &compPrev) && compPrev;
++        Wrp81LogMessage(a1 && a2
++            ? "wrp81: experiment force-no-composition installed (IsCompositionActive + DwmIsCompositionEnabled)\r\n"
++            : "wrp81: experiment force-no-composition FAILED to patch imports\r\n");
++    }
++#endif
+     int ok = 0;
+     int total = 0;
+     void* prev = nullptr;

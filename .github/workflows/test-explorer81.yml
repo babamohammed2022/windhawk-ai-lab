@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
-        variant: [orig-build, trayfix]
+        variant: [orig-build, trayfix, nocomp]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -35,7 +35,7 @@ jobs:
       - name: Test controller + shell sperimentale
         shell: pwsh
         run: |
-          $dll = if ("${{ matrix.variant }}" -eq "orig-build") { "explorer81/custom/orig/wrp81.dll" } else { "explorer81/custom/trayfix/wrp81.dll" }
+          $dll = "explorer81/custom/${{ matrix.variant }}/wrp81.dll"
           ./ci/test-explorer81.ps1 -OutDir "$env:RUNNER_TEMP\e81" -CustomDll $dll
 
       - name: Upload risultati
