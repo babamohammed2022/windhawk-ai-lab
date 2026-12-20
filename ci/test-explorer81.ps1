@@ -86,6 +86,13 @@ Start-Sleep 5
 Shot '01-controller.png'
 $cpid = [uint32]$p.Id
 [W]::Dump($cpid) | Tee-Object -FilePath (Join-Path $OutDir 'controls.txt')
+# Baseline evidence from the genuine Windows Explorer taskbar before switching shells.
+$nativeProc = Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.ExecutablePath -ieq "$env:WINDIR\explorer.exe" } | Select-Object -First 1
+if ($nativeProc) {
+  [W]::DumpDetail([uint32]$nativeProc.ProcessId) | Out-File (Join-Path $OutDir 'native-shell-windows.txt')
+  Shot '00-native.png'
+}
 
 $result = 'FAIL'
 try {
