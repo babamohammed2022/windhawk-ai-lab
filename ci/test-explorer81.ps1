@@ -64,6 +64,8 @@ public static class W {
 }
 '@
 
+Add-Type -Path (Resolve-Path 'ci/TrayIconProbe.cs')
+
 function Shot($name) {
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -113,11 +115,27 @@ try {
   if ((Get-Content $log -Raw) -match 'launched experimental Explorer PID (\d+)') { $shellPid = [uint32]$Matches[1] }
   [W]::Minimize($cpid); Start-Sleep 3
   if ($shellPid) {
-    'No probe notification icon added; only the existing shell windows are tested' | Set-Content (Join-Path $OutDir 'tray-layout-experiment.txt')
-    Start-Sleep 4
-    [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt')
+    $before = [W]::DumpDetail($shellPid)
+    $before | Out-File (Join-Path $OutDir 'shell-windows-before-probe.txt')
+    $beforeCount = 0
+    [regex]::Matches($before, 'tbcount=(\d+)') | ForEach-Object { $beforeCount += [int]$_.Groups[1].Value }
+    $probeAdded = $false
+    try {
+      $probeAdded = [TrayIconProbe]::Add($cpid)
+      Start-Sleep 4
+      $after = [W]::DumpDetail($shellPid)
+      $after | Out-File (Join-Path $OutDir 'shell-windows.txt')
+      $afterCount = 0
+      [regex]::Matches($after, 'tbcount=(\d+)') | ForEach-Object { $afterCount += [int]$_.Groups[1].Value }
+      $delta = $afterCount - $beforeCount
+      "probe_added=$probeAdded`nbefore_toolbar_buttons=$beforeCount`nafter_toolbar_buttons=$afterCount`nprobe_toolbar_delta=$delta`nprobe_visible=$(($probeAdded -and $delta -gt 0))`n" | Set-Content (Join-Path $OutDir 'tray-layout-experiment.txt')
+      Shot '03b-tray.png'
+    }
+    finally {
+      [void][TrayIconProbe]::Remove()
+      [TrayIconProbe]::Status | Set-Content (Join-Path $OutDir 'tray-probe.txt')
+    }
   }
-  Shot '03b-tray.png'
 }
 catch { Write-Host "::error::$_" }
 
