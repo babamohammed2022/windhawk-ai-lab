@@ -126,6 +126,15 @@ public static class W {
   public static void PressWinSpace(){
     keybd_event(0x5B,0,0,UIntPtr.Zero); keybd_event(0x20,0,0,UIntPtr.Zero);
     keybd_event(0x20,0,2,UIntPtr.Zero); keybd_event(0x5B,0,2,UIntPtr.Zero);}
+  public static void PressEscape(){ keybd_event(0x1B,0,0,UIntPtr.Zero); keybd_event(0x1B,0,2,UIntPtr.Zero); }
+  public static bool ClickInputIndicatorButton(uint pid){
+    bool clicked=false;
+    EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);
+      if(p==pid&&C(h).Equals("TrayInputIndicatorWClass",StringComparison.OrdinalIgnoreCase)){
+        EnumChildWindows(h,(c,l2)=>{if(C(c).Equals("Button",StringComparison.OrdinalIgnoreCase)&&IsWindowVisible(c)){
+          PostMessage(c,0xF5,IntPtr.Zero,IntPtr.Zero);clicked=true;return false;}return true;},IntPtr.Zero);}
+      return true;},IntPtr.Zero);
+    return clicked;}
   public static string DumpVisibleTopLevel(){var sb=new StringBuilder();
     EnumWindows((h,l)=>{if(IsWindowVisible(h)){RC r;GetWindowRect(h,out r);
       sb.AppendLine(h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"' rect="+r.L+","+r.T+","+r.R+","+r.B);}
@@ -306,8 +315,7 @@ try {
 
       # Dismiss the clock popup before testing the separate input-language
       # indicator; otherwise its overlay can obscure the language-switch result.
-      [void][W]::SetCursorPos(5, 5)
-      [void][W]::ClickAt($clockX, $clockY)
+      [W]::PressEscape()
       Start-Sleep -Milliseconds 500
       [void][W]::SetCursorPos(5, 5)
       Start-Sleep -Milliseconds 250
@@ -338,9 +346,28 @@ try {
         $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
         $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
         $languageOpenMethod = 'indicator-click'
+        $languageChildClickOk = $false
         if (-not $languageFlyoutFound) {
-          # Fallback only after a real click was injected and no visual change
-          # was observed; Win+Space is the OS shortcut for the same switcher.
+          # Ask the actual visible child button to click, after the physical
+          # pointer click has already been attempted and logged.
+          $languageChildClickOk = [W]::ClickInputIndicatorButton($shellPid)
+          if ($languageChildClickOk) {
+            Start-Sleep -Milliseconds 1200
+            [void][W]::SetCursorPos(5, 5)
+            Start-Sleep -Milliseconds 300
+            $languageAfter = [W]::DumpVisibleTopLevel() + [W]::DumpDetail($shellPid)
+            Shot '03d-language-flyout.png'
+            $languagePixels = Count-ChangedPixels `
+              (Join-Path $OutDir '03d-language-before.png') `
+              (Join-Path $OutDir '03d-language-flyout.png') `
+              ($langLeft - 300) ($langTop - 360) ($langRight + 80) ($langTop + 10)
+            $languageWindowMatch = $languageAfter -match '(?i)(InputSwitcher|Language.?Flyout|Keyboard.?Flyout|TextInput.?Flyout|Xaml_WindowedPopupClass)'
+            $languageFlyoutFound = $languageWindowMatch -or $languagePixels -gt 250
+            $languageOpenMethod = 'tray indicator child BM_CLICK'
+          }
+        }
+        if (-not $languageFlyoutFound) {
+          # Final fallback only after the physical and child-button click paths.
           [W]::PressWinSpace()
           Start-Sleep -Milliseconds 1200
           [void][W]::SetCursorPos(5, 5)
@@ -358,6 +385,7 @@ try {
         @(
           "language-click-injected=$([int]$languageClickOk)"
           "language-click-point=$langX,$langY"
+          "language-child-button-bmclick=$([int]$languageChildClickOk)"
           "language-open-method=$languageOpenMethod"
           "language-flyout-window-match=$([int]$languageWindowMatch)"
           "language-flyout-changed-pixels=$languagePixels"
