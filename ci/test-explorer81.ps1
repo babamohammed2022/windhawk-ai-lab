@@ -38,10 +38,12 @@ public static class W {
       return true;},IntPtr.Zero);
     return r;}
   [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, out RC r);
+  [DllImport("user32")] static extern IntPtr SendMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
   [StructLayout(LayoutKind.Sequential)] public struct RC { public int L,T,R,B; }
   static void Walk(IntPtr h,int d,StringBuilder sb){
     RC r; GetWindowRect(h,out r);
-    sb.AppendLine(new string(' ',d*2)+h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"' vis="+(IsWindowVisible(h)?1:0)+" rect="+r.L+","+r.T+","+r.R+","+r.B);
+    string extra = C(h)=="ToolbarWindow32" ? " tbcount="+SendMessage(h,0x0418,IntPtr.Zero,IntPtr.Zero).ToInt64() : "";
+    sb.AppendLine(new string(' ',d*2)+h.ToInt64().ToString("x")+" ["+C(h)+"] '"+T(h)+"' vis="+(IsWindowVisible(h)?1:0)+" rect="+r.L+","+r.T+","+r.R+","+r.B+extra);
     EnumChildWindows(h,(c,l)=>{ IntPtr par=GetParent(c); if(par==h) Walk(c,d+1,sb); return true;},IntPtr.Zero);}
   [DllImport("user32")] static extern IntPtr GetParent(IntPtr h);
   public static string DumpDetail(uint pid){var sb=new StringBuilder();
@@ -102,9 +104,28 @@ try {
   Shot '03-shell.png'
   $shellPid = $null
   if ((Get-Content $log -Raw) -match 'launched experimental Explorer PID (\d+)') { $shellPid = [uint32]$Matches[1] }
+  $trayProbe = $null
   [W]::Minimize($cpid); Start-Sleep 3
+  if ($shellPid) {
+    try {
+      # Add one temporary notification icon through the documented WinForms
+      # NotifyIcon/Shell_NotifyIcon path. This tests the shell's existing tray;
+      # it does not create or replace TrayNotifyWnd, SysPager, or the clock.
+      Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+      $trayProbe = New-Object System.Windows.Forms.NotifyIcon
+      $trayProbe.Icon = [System.Drawing.SystemIcons]::Information
+      $trayProbe.Text = 'Explorer8.1 tray probe'
+      $trayProbe.Visible = $true
+      'NotifyIcon.Visible=true; probe icon requested through the native shell API' | Set-Content (Join-Path $OutDir 'tray-probe.txt')
+      Start-Sleep 4
+    } catch {
+      ("NotifyIcon probe failed: " + $_.Exception.Message) | Set-Content (Join-Path $OutDir 'tray-probe.txt')
+    }
+    [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt')
+  }
   Shot '03b-tray.png'
-  if ($shellPid) { [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt') }
+  if (LogHas 'SHELL_CHILD_EXIT') { 'SHELL_CHILD_EXIT observed after tray probe' | Add-Content (Join-Path $OutDir 'tray-probe.txt') }
+  if ($trayProbe) { $trayProbe.Visible = $false; $trayProbe.Dispose() }
 }
 catch { Write-Host "::error::$_" }
 
