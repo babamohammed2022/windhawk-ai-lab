@@ -77,9 +77,12 @@ if ($CustomDll) {
 }
 
 Add-Type -TypeDefinition @'
-using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Threading;
 public static class W {
   delegate bool EP(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x; public int y; }
+  static IntPtr languageTargetWindow=IntPtr.Zero;
+  static readonly ManualResetEvent languageTargetReady=new ManualResetEvent(false);
   [DllImport("user32")] static extern bool EnumWindows(EP cb, IntPtr l);
   [DllImport("user32")] static extern bool EnumChildWindows(IntPtr p, EP cb, IntPtr l);
   [DllImport("user32")] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -88,6 +91,14 @@ public static class W {
   [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint threadId);
   [DllImport("user32")] static extern IntPtr GetDesktopWindow();
+  [DllImport("user32", EntryPoint="SetForegroundWindow")] static extern bool SetForegroundWindowNative(IntPtr h);
+  [DllImport("user32", EntryPoint="CreateWindowExW", CharSet=CharSet.Unicode)] static extern IntPtr CreateWindowEx(uint exStyle,string cls,string title,uint style,int x,int y,int w,int h,IntPtr parent,IntPtr menu,IntPtr instance,IntPtr param);
+  [DllImport("user32")] static extern bool ShowWindow(IntPtr h,int cmd);
+  [DllImport("user32")] static extern bool UpdateWindow(IntPtr h);
+  [DllImport("user32", EntryPoint="GetMessageW")] static extern int GetMessage(out MSG m,IntPtr h,uint min,uint max);
+  [DllImport("user32", EntryPoint="TranslateMessage")] static extern bool TranslateMessage(ref MSG m);
+  [DllImport("user32", EntryPoint="DispatchMessageW")] static extern IntPtr DispatchMessage(ref MSG m);
+  [DllImport("kernel32", EntryPoint="GetModuleHandleW", CharSet=CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
   [DllImport("user32", EntryPoint="GetPropW", CharSet=CharSet.Unicode)] static extern IntPtr GetProp(IntPtr h, string name);
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
@@ -146,6 +157,20 @@ public static class W {
   public static bool ClickAt(int x,int y){
     if(!SetCursorPos(x,y))return false;
     mouse_event(0x0002,0,0,0,UIntPtr.Zero); mouse_event(0x0004,0,0,0,UIntPtr.Zero); return true;}
+  public static bool StartLanguageTargetWindow(){
+    var t=new Thread(()=>{
+      languageTargetWindow=CreateWindowEx(0,"EDIT","Input language test target",
+        0x00CF0000|0x10000000|0x00000004,50,50,360,150,IntPtr.Zero,IntPtr.Zero,
+        GetModuleHandle(null),IntPtr.Zero);
+      if(languageTargetWindow!=IntPtr.Zero){ShowWindow(languageTargetWindow,5);UpdateWindow(languageTargetWindow);}
+      languageTargetReady.Set(); MSG m;
+      while(GetMessage(out m,IntPtr.Zero,0,0)>0){TranslateMessage(ref m);DispatchMessage(ref m);}
+    });
+    t.IsBackground=true;t.SetApartmentState(ApartmentState.STA);t.Start();
+    return languageTargetReady.WaitOne(5000)&&languageTargetWindow!=IntPtr.Zero;
+  }
+  public static bool FocusLanguageTargetWindow(){return languageTargetWindow!=IntPtr.Zero&&SetForegroundWindowNative(languageTargetWindow);}
+  public static uint LanguageTargetWindowThread(){uint pid;return languageTargetWindow!=IntPtr.Zero?GetWindowThreadProcessId(languageTargetWindow,out pid):0;}
   public static uint LanguageTargetThread(uint shellPid){
     IntPtr h=GetForegroundWindow(); uint pid=0; uint tid=h!=IntPtr.Zero?GetWindowThreadProcessId(h,out pid):0;
     if(tid==0||pid==shellPid){h=GetDesktopWindow();tid=GetWindowThreadProcessId(h,out pid);}
@@ -154,7 +179,7 @@ public static class W {
   public static ulong KeyboardLayout(uint tid){return unchecked((ulong)GetKeyboardLayout(tid).ToInt64());}
   public static ulong FlyoutProp(string name){
     IntPtr value=IntPtr.Zero;
-    EnumWindows((h,l)=>{if(IsWindowVisible(h)&&C(h).Equals("WH_Taskbar81LanguageFlyout",StringComparison.OrdinalIgnoreCase)){
+    EnumWindows((h,l)=>{if(C(h).Equals("WH_Taskbar81LanguageFlyout",StringComparison.OrdinalIgnoreCase)){
       value=GetProp(h,name);return false;}return true;},IntPtr.Zero);
     return unchecked((ulong)value.ToInt64());
   }
@@ -416,6 +441,11 @@ try {
         $langBottom = [int]$languageMatch.Groups[4].Value
         $langX = [int](($langLeft + $langRight) / 2)
         $langY = [int](($langTop + $langBottom) / 2)
+        # Use an explicit, responsive foreground GUI thread so the test can
+        # observe its active HKL before and after the layout-selection click.
+        $languageTargetWindowReady = [W]::StartLanguageTargetWindow()
+        $languageTargetWindowFocused = $languageTargetWindowReady -and [W]::FocusLanguageTargetWindow()
+        Start-Sleep -Milliseconds 300
         $languageBefore = [W]::DumpVisibleTopLevel()
         $languageNewPopup = $false
         # Snapshot the focused input thread before the indicator click. The
@@ -489,6 +519,8 @@ try {
           Shot '03f-language-after-switch.png'
           @(
             'language-switch-trigger=flyout-row-2'
+            "language-test-target-window-ready=$([int]$languageTargetWindowReady)"
+            "language-test-target-window-focused=$([int]$languageTargetWindowFocused)"
             "language-switch-target-thread=$languageTargetThread"
             ('language-switch-hkl-before=0x{0:X16}' -f $languageLayoutBefore)
             ('language-switch-hkl-requested=0x{0:X16}' -f $languageRequestedLayout)
