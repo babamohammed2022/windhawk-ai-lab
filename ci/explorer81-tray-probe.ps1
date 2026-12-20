@@ -41,6 +41,38 @@ public static class Explorer81TrayRectProbe {
   [DllImport("shell32.dll", ExactSpelling=true)]
   public static extern int Shell_NotifyIconGetRect(
     ref NotifyIconIdentifier identifier, out Rect iconLocation);
+  [DllImport("user32.dll", EntryPoint="FindWindowW", CharSet=CharSet.Unicode)]
+  public static extern IntPtr FindWindow(string className, string windowName);
+  [DllImport("user32.dll", EntryPoint="FindWindowExW", CharSet=CharSet.Unicode)]
+  public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string windowName);
+  [DllImport("user32.dll")]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+  [DllImport("user32.dll")]
+  [return: MarshalAs(UnmanagedType.Bool)]
+  public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")]
+  public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+  public static bool ClickOverflowCaret(out Rect clickedRect) {
+    clickedRect = new Rect();
+    IntPtr tray = FindWindow("Shell_TrayWnd", null);
+    IntPtr notify = FindWindowEx(tray, IntPtr.Zero, "TrayNotifyWnd", null);
+    IntPtr button = IntPtr.Zero;
+    while (notify != IntPtr.Zero) {
+      button = FindWindowEx(notify, button, "Button", null);
+      if (button == IntPtr.Zero) break;
+      Rect r;
+      if (GetWindowRect(button, out r) && r.right - r.left > 0 &&
+          r.right - r.left <= 40 && r.bottom - r.top > 10) {
+        clickedRect = r;
+        SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        mouse_event(0x0002, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(0x0004, 0, 0, 0, UIntPtr.Zero);
+        return true;
+      }
+    }
+    return false;
+  }
 }
 '@
 $icon = New-Object System.Windows.Forms.NotifyIcon
@@ -76,18 +108,28 @@ try {
   $data.szTip = $icon.Text
   $modifyAccepted = [Explorer81TrayRectProbe]::Shell_NotifyIcon(1, [ref]$data)
   $lines.Add("SHELL_NOTIFYICON_MODIFY_ACCEPTED=$([int]$modifyAccepted)")
-  $deadline = [DateTime]::UtcNow.AddSeconds(8)
-  $verified = $false
-  do {
-    [System.Windows.Forms.Application]::DoEvents()
-    $rect = New-Object Explorer81TrayRectProbe+Rect
-    $hr = [Explorer81TrayRectProbe]::Shell_NotifyIconGetRect([ref]$identifier, [ref]$rect)
-    if ($hr -eq 0 -and $rect.right -gt $rect.left -and $rect.bottom -gt $rect.top) {
-      $verified = $true
-      break
+  $rect = New-Object Explorer81TrayRectProbe+Rect
+  $hr = [Explorer81TrayRectProbe]::Shell_NotifyIconGetRect([ref]$identifier, [ref]$rect)
+  $verified = $hr -eq 0 -and $rect.right -gt $rect.left -and $rect.bottom -gt $rect.top
+  if (!$verified -and $modifyAccepted) {
+    $caretRect = New-Object Explorer81TrayRectProbe+Rect
+    $caretClicked = [Explorer81TrayRectProbe]::ClickOverflowCaret([ref]$caretRect)
+    $lines.Add("OVERFLOW_CARET_CLICKED=$([int]$caretClicked)")
+    if ($caretClicked) {
+      $lines.Add("OVERFLOW_CARET_RECT=$($caretRect.left),$($caretRect.top),$($caretRect.right),$($caretRect.bottom)")
+      Start-Sleep -Milliseconds 700
+      $deadline = [DateTime]::UtcNow.AddSeconds(5)
+      do {
+        [System.Windows.Forms.Application]::DoEvents()
+        $hr = [Explorer81TrayRectProbe]::Shell_NotifyIconGetRect([ref]$identifier, [ref]$rect)
+        if ($hr -eq 0 -and $rect.right -gt $rect.left -and $rect.bottom -gt $rect.top) {
+          $verified = $true
+          break
+        }
+        Start-Sleep -Milliseconds 200
+      } while ([DateTime]::UtcNow -lt $deadline)
     }
-    Start-Sleep -Milliseconds 200
-  } while ([DateTime]::UtcNow -lt $deadline)
+  }
   $lines.Add(('SHELL_NOTIFYICON_GETRECT_HRESULT=0x{0:X8}' -f $hr))
   $lines.Add("SHELL_NOTIFYICON_RECT=$($rect.left),$($rect.top),$($rect.right),$($rect.bottom)")
   $lines.Add("TRAY_ICON_RECT_VERIFIED=$([int]$verified)")
