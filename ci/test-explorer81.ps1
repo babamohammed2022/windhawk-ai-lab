@@ -17,7 +17,8 @@ if (Test-Path $OutDir) {
   # Keep the controller bundle created by the preceding build step; clear only
   # stale test evidence before starting this run.
   Get-ChildItem -LiteralPath $OutDir -Force | Where-Object {
-    $_.Name -notin @('Explorer81-Controller', 'Explorer81-Controller-Windows-x64.zip')
+    $_.Name -notin @('Explorer81-Controller', 'Explorer81-Controller-Windows-x64.zip',
+      'win81-theme-restore-state.txt', 'win81-theme-result.txt')
   } | Remove-Item -Recurse -Force
 }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
@@ -481,6 +482,13 @@ try {
   }
   [W]::Minimize($cpid); Start-Sleep 3
   Shot '03b-tray.png'
+  # Capture the experimental Explorer itself; the current-controller workflow
+  # activates the Windows 8.1 theme before switching shells.
+  if (Test-Path (Join-Path $OutDir 'win81-theme-restore-state.txt')) {
+    Shot '03h-win81-explorer-themed.png'
+  } else {
+    Shot '03h-explorer-shell.png'
+  }
   # The tray probe opens the overflow panel. On the hosted 1024x768 Windows
   # desktop the speaker glyph is the middle status icon in its top row. Click
   # it to exercise the real shell callback and preserve the resulting flyout.

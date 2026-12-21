@@ -33,7 +33,15 @@ jobs:
         shell: pwsh
         run: ./ci/build-current-controller.ps1
 
-      - name: Exercise updated controller, desktop fallback and tray
+      - name: Apply Windows 8.1 theme before launching experimental Explorer
+        shell: pwsh
+        run: |
+          ./ci/test-win81-theme.ps1 `
+            -Mode Apply `
+            -ArchivePath 'explorer81/Temi_Windows_8.1_x64.zip' `
+            -OutDir "$env:RUNNER_TEMP\e81-current"
+
+      - name: Exercise updated controller, desktop fallback and tray with theme active
         shell: pwsh
         run: |
           ./ci/test-explorer81.ps1 `
@@ -42,12 +50,12 @@ jobs:
             -ControllerPath 'controller/build-ci/explorer81_controller.exe' `
             -ManifestPath 'controller/manifest.txt'
 
-      - name: Apply and capture Windows 8.1 theme preview
+      - name: Restore original Windows theme after shell recovery
         if: always()
         shell: pwsh
         run: |
           ./ci/test-win81-theme.ps1 `
-            -ArchivePath 'explorer81/Temi_Windows_8.1_x64.zip' `
+            -Mode Restore `
             -OutDir "$env:RUNNER_TEMP\e81-current"
 
       - name: Upload Windows test evidence

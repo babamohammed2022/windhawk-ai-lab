@@ -1,26 +1,43 @@
 param(
+  [ValidateSet('Apply','Restore')][string]$Mode = 'Apply',
   [string]$ArchivePath = 'explorer81/Temi_Windows_8.1_x64.zip',
   [string]$OutDir = "$env:TEMP\e81-theme"
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-$extract = Join-Path $env:TEMP ('e81-theme-' + [guid]::NewGuid().ToString('N'))
+$stateFile = Join-Path $OutDir 'win81-theme-restore-state.txt'
 $stageRoot = Join-Path $env:WINDIR 'Resources\Themes\Explorer81Preview'
 $wallpaperRoot = Join-Path $env:WINDIR 'Web\Wallpaper\Explorer81Preview'
-$previousTheme = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes' `
-  -Name CurrentTheme -ErrorAction SilentlyContinue).CurrentTheme
-$themeApplied = $false
+
+if ($Mode -eq 'Restore') {
+  $previousTheme = if (Test-Path $stateFile) { (Get-Content $stateFile -Raw).Trim() } else { '' }
+  if ($previousTheme -and (Test-Path $previousTheme)) {
+    Start-Process -FilePath $previousTheme | Out-Null
+    Start-Sleep -Seconds 6
+  }
+  Remove-Item -LiteralPath $stageRoot,$wallpaperRoot -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $stateFile -Force -ErrorAction SilentlyContinue
+  'theme-restored=1' | Set-Content -Path (Join-Path $OutDir 'win81-theme-restore-result.txt') -Encoding UTF8
+  exit 0
+}
+
+$extract = Join-Path $env:TEMP ('e81-theme-' + [guid]::NewGuid().ToString('N'))
 try {
   Expand-Archive -LiteralPath (Resolve-Path $ArchivePath).Path -DestinationPath $extract -Force
   $sumFile = Join-Path $extract 'SHA256SUMS.txt'
   foreach ($line in Get-Content $sumFile) {
     if ($line -match '^([0-9a-fA-F]{64})\s+(.+)$') {
+      $expectedHash = $Matches[1]
       $relative = $Matches[2].Trim().TrimStart('*').Trim()
-      $actual = (Get-FileHash -LiteralPath (Join-Path $extract $relative) -Algorithm SHA256).Hash
-      if ($actual -ne $Matches[1]) { throw "Theme asset hash mismatch: $relative" }
+      $actualHash = (Get-FileHash -LiteralPath (Join-Path $extract $relative) -Algorithm SHA256).Hash
+      if ($actualHash -ne $expectedHash) { throw "Theme asset hash mismatch: $relative" }
     }
   }
+
+  $previousTheme = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes' `
+    -Name CurrentTheme -ErrorAction SilentlyContinue).CurrentTheme
+  if (!$previousTheme) { $previousTheme = Join-Path $env:WINDIR 'Resources\Themes\aero.theme' }
+  Set-Content -Path $stateFile -Value $previousTheme -Encoding UTF8
 
   New-Item -ItemType Directory -Force -Path $stageRoot, $wallpaperRoot | Out-Null
   Copy-Item (Join-Path $extract 'Windows\Resources\Themes\aero') `
@@ -37,38 +54,43 @@ try {
   $content = $content.Replace('%SystemRoot%\Web\Wallpaper', $wallpaperRoot)
   [IO.File]::WriteAllText($themePath, $content, [Text.Encoding]::UTF8)
 
+  # Like the reference Explorer-restoration project, activate the matching
+  # visual theme BEFORE launching the private Explorer shell. Never overwrite
+  # the installed Windows Aero files; use an isolated, reversible theme path.
   Start-Process -FilePath $themePath | Out-Null
-  Start-Sleep -Seconds 8
-  $bounds = [Windows.Forms.SystemInformation]::VirtualScreen
-  $bitmap = New-Object Drawing.Bitmap($bounds.Width, $bounds.Height)
-  $graphics = [Drawing.Graphics]::FromImage($bitmap)
-  try {
-    $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bitmap.Size)
-    $bitmap.Save((Join-Path $OutDir 'win81-theme-preview.png'),
-      [Drawing.Imaging.ImageFormat]::Png)
+  Start-Sleep -Seconds 7
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class MinimizeThemeSettings {
+  delegate bool EnumProc(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr p);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  public static void Run() {
+    EnumWindows((h,p)=>{var s=new StringBuilder(256);GetWindowText(h,s,s.Capacity);
+      if(s.ToString().StartsWith("Settings",StringComparison.OrdinalIgnoreCase)) ShowWindow(h,6);
+      return true;},IntPtr.Zero);
   }
-  finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+'@
+  [MinimizeThemeSettings]::Run()
   $current = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes' `
     -Name CurrentTheme -ErrorAction SilentlyContinue).CurrentTheme
   @(
-    'theme-test=APPLIED_ATTEMPTED'
+    'theme-setup=PASS'
     "theme-file=$themePath"
+    "previous-theme=$previousTheme"
     "current-theme=$current"
-    'theme-style-source=Windows 8.1 extracted Aero.msstyles; files hash-verified against archive manifest'
+    'Use this active theme while starting the experimental Explorer shell; restore with Mode Restore.'
   ) | Set-Content -Path (Join-Path $OutDir 'win81-theme-result.txt') -Encoding UTF8
-  $themeApplied = $true
 }
 catch {
-  "theme-test=FAILED`nerror=$($_.Exception.ToString())" |
+  "theme-setup=FAIL`nerror=$($_.Exception.ToString())" |
     Set-Content -Path (Join-Path $OutDir 'win81-theme-result.txt') -Encoding UTF8
   throw
 }
 finally {
-  if ($themeApplied) {
-    if ($previousTheme -and (Test-Path $previousTheme)) {
-      Start-Process -FilePath $previousTheme | Out-Null
-      Start-Sleep -Seconds 4
-    }
-  }
-  Remove-Item -LiteralPath $stageRoot,$wallpaperRoot,$extract -Recurse -Force -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction SilentlyContinue
 }
