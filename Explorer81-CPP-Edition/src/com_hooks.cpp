@@ -2144,8 +2144,11 @@ LONG CALLBACK GuardVeh(EXCEPTION_POINTERS* ep) noexcept {
 }
 
 __attribute__((noinline)) void GuardSelfTestAccessViolation() noexcept {
-    volatile int* bad = nullptr;
+    // Real fault: write to a committed-then-protected page (cannot be optimized away).
+    void* page = VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_NOACCESS);
+    volatile int* bad = static_cast<volatile int*>(page != nullptr ? page : reinterpret_cast<void*>(0x10));
     *bad = 1;
+    if (page != nullptr) VirtualFree(page, 0, MEM_RELEASE);
 }
 
 __attribute__((noinline)) void GuardSelfTestFatalCallback() noexcept {
