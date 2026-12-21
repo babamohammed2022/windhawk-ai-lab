@@ -36,7 +36,10 @@ jobs:
         shell: pwsh
         env:
           WINDHAWK_SCENARIO: mods/scenarios/settings-to-control-panel.json
-        run: python ci/run_windhawk_lab.py
+        run: |
+          New-Item -ItemType Directory -Force -Path 'results/latest' | Out-Null
+          python ci/run_windhawk_lab.py 2>&1 | Tee-Object -FilePath 'results/latest/runner-console.log'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload screenshots and logs
         if: always()
@@ -56,6 +59,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path $work | Out-Null
           if (Test-Path 'results/latest') {
             Copy-Item 'results/latest/*' $work -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          if (!(Get-ChildItem $work -Force | Select-Object -First 1)) {
+            'Runner failed before producing evidence; inspect the job step log.' |
+              Set-Content (Join-Path $work 'runner-failure.txt')
           }
           Push-Location $work
           git init -b pub
