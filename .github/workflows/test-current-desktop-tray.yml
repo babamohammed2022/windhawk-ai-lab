@@ -1,0 +1,73 @@
+name: Explorer81 current controller, desktop fallback and tray
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'controller/**'
+      - 'Explorer81-CPP-Edition/src/**'
+      - 'Explorer81-CPP-Edition/wrp81.def'
+      - 'Explorer81-CPP-Edition/tools/pe_patch.cpp'
+      - 'ci/test-explorer81.ps1'
+      - 'ci/build-current-controller.ps1'
+      - '.github/workflows/test-current-desktop-tray.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  test-current:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Build current controller and run native Windows core tests
+        shell: pwsh
+        run: ./ci/build-current-controller.ps1
+
+      - name: Exercise updated controller, desktop fallback and tray
+        shell: pwsh
+        run: |
+          ./ci/test-explorer81.ps1 `
+            -OutDir "$env:RUNNER_TEMP\e81-current" `
+            -CustomDll 'explorer81/custom/force/wrp81.dll' `
+            -ControllerPath 'controller/build-ci/explorer81_controller.exe' `
+            -ManifestPath 'controller/manifest.txt'
+
+      - name: Upload Windows test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: explorer81-current-${{ matrix.os }}
+          path: ${{ runner.temp }}/e81-current/*
+          retention-days: 14
+
+      - name: Publish results to a dedicated branch
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'e81-current'
+          if (!(Test-Path $source)) { New-Item -ItemType Directory -Force -Path $source | Out-Null }
+          $work = Join-Path $env:RUNNER_TEMP 'publish-current'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          Copy-Item "$source\*" $work -Recurse -Force -ErrorAction SilentlyContinue
+          if (!(Get-ChildItem $work -Force | Select-Object -First 1)) {
+            'No test output was produced; inspect the Actions log.' | Set-Content (Join-Path $work 'runner-failure.txt')
+          }
+          Push-Location $work
+          git init -b pub
+          git config user.name 'explorer81-ci[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m "Current controller results for ${{ github.sha }} on ${{ matrix.os }}"
+          $remote = "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git"
+          git push --force $remote "pub:ci-results-current-${{ matrix.os }}"
+          Pop-Location

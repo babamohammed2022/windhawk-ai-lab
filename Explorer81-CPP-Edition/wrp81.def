@@ -1,0 +1,160 @@
+LIBRARY wrp81
+
+EXPORTS
+    ; SHCORE named imports present in explorer.exe
+    IUnknown_QueryService      = shcore.IUnknown_QueryService
+    SHCreateStreamOnFileEx     = shcore.SHCreateStreamOnFileEx
+    SHGetThreadRef             = shcore.SHGetThreadRef
+    SHOpenRegStream2W          = shcore.SHOpenRegStream2W
+    IStream_Read               = shcore.IStream_Read
+    IStream_Write              = shcore.IStream_Write
+    IStream_Reset              = shcore.IStream_Reset
+    SHCreateMemStream          = shcore.SHCreateMemStream
+
+    ; UxTheme named imports present in explorer.exe
+    OpenThemeData              = uxtheme.OpenThemeData
+    OpenThemeDataEx            = uxtheme.OpenThemeDataEx
+    CloseThemeData             = uxtheme.CloseThemeData
+    DrawThemeBackground        = uxtheme.DrawThemeBackground
+    GetThemeColor              = uxtheme.GetThemeColor
+    GetThemePartSize           = uxtheme.GetThemePartSize
+    GetThemeMargins            = uxtheme.GetThemeMargins
+    DrawThemeText              = uxtheme.DrawThemeText
+    DrawThemeTextEx            = uxtheme.DrawThemeTextEx
+    DrawThemeParentBackground  = uxtheme.DrawThemeParentBackground
+    IsThemeActive              = uxtheme.IsThemeActive
+    IsAppThemed                = uxtheme.IsAppThemed
+    SetWindowTheme             = uxtheme.SetWindowTheme
+
+    ; dwmapi named imports present in explorer.exe
+    DwmSetWindowAttribute      = dwmapi.DwmSetWindowAttribute
+    DwmIsCompositionEnabled    = dwmapi.DwmIsCompositionEnabled
+    DwmEnableBlurBehindWindow  = dwmapi.DwmEnableBlurBehindWindow
+
+    ; local hooks (not forwarders)
+    InstallWrp81Hooks
+    Wrp81SelfTest
+    Wrp81TlsCallbacks
+    Wrp81TryCreateStartMenuCacheProxy
+    Wrp81TryCreateTaskbarProxy
+    Wrp81TryCreateExplorerLauncherProxy
+    Wrp81PatchDelayImportSlot
+    Wrp81SqmLanguageProfileDataStub
+    Wrp81PatchDesktopCreationCheck
+    Wrp81DcompOrdinal1017Shim = Hooked_DCompositionOrdinal1017
+    Wrp81FormatRaiseFailFastDiagnostic
+    Wrp81EnsureRaiseFailFastDiagnostic
+    Wrp81FormatSiteProbeDiagnostic
+    Wrp81BuildSiteProbePatch
+    Wrp81FormatServiceProviderProbeDiagnostic
+    Wrp81BuildServiceProviderProbePatch
+    Wrp81FormatTwinuiVtable38ProbeDiagnostic
+    Wrp81BuildTwinuiVtable38ProbePatch
+    Wrp81IsPcshellDiagnosticTarget
+    Wrp81FormatPcshellCoCreateDiagnostic
+    Wrp81FormatPcshellGlobalDiagnostic
+    Wrp81ReadPcshellGlobalDiagnostic
+    Wrp81InstallSiteProbe
+    Wrp81InstallServiceProviderProbe
+    Wrp81InstallTwinuiVtable38Probe
+    Wrp81CreateWindowInBandFallback
+    Wrp81CreateWindowInBandProcAddressShim
+    Wrp81InstallTwinuiCreateWindowInBandShim
+    Wrp81SetRealCreateWindowInBand
+    Wrp81GetTwinuiShimState
+    Wrp81RecordClassAtom
+    Wrp81ResolveClassAtom
+    Wrp81GetServiceProviderHookState
+    Wrp81ResetServiceProviderHookState
+    Wrp81InstallServiceProviderHooks
+    Wrp81PatchDelayImportOrdinalSlot
+    Wrp81FormatOrdinal2564Diagnostic
+    Wrp81ShouldOverrideOrdinal2564
+    Wrp81Ordinal2564LogHook
+    Wrp81SetRealOrdinal2564
+    Wrp81InstallOrdinal2564LogHook
+    Wrp81GetOrdinal2564HookState
+    Wrp81Ordinal2567Hook
+    Wrp81SetRealOrdinal2567
+    Wrp81InstallOrdinal2567Hook
+    Wrp81GetOrdinal2567HookState
+    Wrp81DecideOrdinal2564Stage
+    Wrp81DecideOrdinal2567
+    Wrp81GetOrdinalPairStage
+    Wrp81ResetOrdinalPairState
+    Wrp81FormatTwinui9C670BranchProbeDiagnostic
+    Wrp81BuildTwinui9C670VtableCallPatch
+    Wrp81BuildTwinui9C670ToastCallPatch
+    Wrp81BuildTwinui9C728IndirectCallPatch
+    Wrp81BuildTwinui9C670NearStub
+    Wrp81BuildTwinui9C670ToastStub
+    Wrp81InstallTwinui9C670BranchProbe
+    Wrp81GetTwinui9C670BranchProbeState
+    Wrp81FormatTwinui9C670SubcallProbeDiagnostic
+    Wrp81BuildTwinui9C670SubcallDirect5Patch
+    Wrp81BuildTwinui9C670SubcallIndirect6Patch
+    Wrp81BuildTwinui9C670SubcallNearStub
+    Wrp81GetTwinui9C670SubcallProbeState
+    Wrp81InstallTwinui9C670SubcallProbe
+    Wrp81InstallThemeLayoutProbe
+    Wrp81ThemeLayoutProbeImportOptional
+    Wrp81ApVisualSlot38ShouldShimStartWidth
+    Wrp81FormatTwinuiCrashVehContext
+    Wrp81FormatCrashVehContextEx
+    Wrp81VehShouldCaptureCrash
+    Wrp81SehCrashDisposition
+    Wrp81FormatSeqMarker
+    Wrp81FormatTwinuiLoopProbe
+    Wrp81FormatTwinuiLoopProbeEx
+    Wrp81TwinuiLoopProbeOffsetInRange
+    Wrp81Dr7EnableLocalDr0
+    Wrp81Dr7DisableLocalDr0
+    Wrp81Dr6IsDr0Hit
+    Wrp81TwinuiLoopProbeIsGuardTripwireHit
+    Wrp81TwinuiLoopProbeShouldRearmGuard
+    Wrp81TwinuiLoopProbeShouldLogTripwire
+    Wrp81TwinuiLoopProbeShouldLogGuardTripwire
+    Wrp81TwinuiLoopProbeShouldArmThreadSnapshot
+    Wrp81FormatTwinuiGuardTripwireHit
+    Wrp81TwinuiLoopArrayElementCount
+    Wrp81FormatTwinuiLoopProbeSummary
+    Wrp81TwinuiLoopArrayShouldSample
+    Wrp81TwinuiLoopArrayRangePlausible
+    Wrp81TwinuiLoopR13IsNonTrivialCanonical
+    Wrp81FormatTwinuiR13CandidateLine
+    Wrp81TwinuiThreadAttachShouldArmDr0
+    Wrp81FormatTwinuiThreadArmSummary
+    Wrp81TwinuiLoopContextShouldLog
+    Wrp81FormatTwinuiLoopContextLine
+    Wrp81TwinuiLoopElementShouldSkip
+    Wrp81FormatTwinuiLoopHoldUpLine
+    Wrp81TwinuiLoopHoldUpShouldRearmGuard
+    Wrp81FormatRegisterShellHookWindowLine
+    Wrp81FormatSetTaskmanWindowLine
+    Wrp81FormatChangeWindowMessageFilterExLine
+    Wrp81FormatIatHookStatusLine
+    Wrp81ShouldLogGetProcAddressName
+    Wrp81FormatGetProcAddressLookupLine
+    Wrp81FormatModuleIatStatusLine
+    Wrp81ShouldProbeShellHookModuleW
+    Wrp81FormatPreloadedModuleProbeLine
+    Wrp81FormatShellHookCallerLine
+    Wrp81ResolveAddressModule
+    Wrp81FormatShellHookNotifyLine
+    Wrp81FormatWindowBandLine
+    Wrp81SetNotepadHwnd
+    Wrp81IsNotepadHwnd
+    Wrp81FormatTwinuiLoopArraySample
+    Wrp81TwinuiLoopProbeExpectedBytes
+    Wrp81InstallTwinuiLoopProbe
+    Wrp81InstallTwinuiCrashVeh
+    Wrp81TaskBand2Part13ShimSize
+    Wrp81TaskBand2Part13ShimMargins
+    Wrp81FormatThemePartSizeDiagnostic
+    Wrp81FormatThemeMarginsDiagnostic
+    Wrp81FormatThemeColorDiagnostic
+    Wrp81FormatDrawThemeTextDiagnostic
+    Wrp81FormatDrawThemeTextExDiagnostic
+    Wrp81FormatOpenThemeDataDiagnostic
+    Wrp81FormatSetWindowPosDiagnostic
+    Wrp81FormatMoveWindowDiagnostic
