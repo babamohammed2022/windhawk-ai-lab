@@ -1,0 +1,21 @@
+
+TimeCreated  : 12/21/2026 2:23:21 PM
+ProviderName : Microsoft-Windows-Winlogon
+Id           : 1002
+Message      : The shell stopped unexpectedly and explorer.exe was restarted.
+
+TimeCreated  : 12/21/2026 2:23:18 PM
+ProviderName : Application Error
+Id           : 1000
+Message      : Faulting application name: explorer.exe, version: 6.3.9600.17415, time stamp: 0x54503a3a
+               Faulting module name: wrp81.dll, version: 0.0.0.0, time stamp: 0x6b27fa6e
+               Exception code: 0xc0000005
+               Fault offset: 0x000000000001eba4
+               Faulting process id: 0x9e4
+               Faulting application start time: 0x01dd9156ce633a0c
+               Faulting application path: D:\a\_temp\e81\cache\explorer.exe
+               Faulting module path: D:\a\_temp\e81\cache\wrp81.dll
+               Report Id: fcfd8e44-ec1d-460a-bc5f-ae9003db8fe5
+               Faulting package full name: 
+               Faulting package-relative application ID: 
+

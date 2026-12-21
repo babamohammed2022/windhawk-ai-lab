@@ -1,0 +1,2 @@
+[pid=2532 tid=2188] wrp81: seh-guard installed (SELFTEST enabled)
+[pid=2532 tid=3796] wrp81: seh-guard SELFTEST #1 raising access violation
