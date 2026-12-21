@@ -254,7 +254,7 @@ void populateDesktopIcons() noexcept
     if (desktop) desktop->Release();
 }
 
-void placeAndShowWallpaper() noexcept;
+void placeAndShowWallpaper(HWND zOrderAnchor = nullptr) noexcept;
 
 LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
                                WPARAM wParam, LPARAM lParam) noexcept
@@ -405,7 +405,7 @@ bool createWallpaperWindow(HINSTANCE instance) noexcept
     return true;
 }
 
-void placeAndShowWallpaper() noexcept
+void placeAndShowWallpaper(HWND zOrderAnchor) noexcept
 {
     HWND hwnd = g_state.window;
     if (hwnd == nullptr || !IsWindow(hwnd)) {
@@ -431,13 +431,11 @@ void placeAndShowWallpaper() noexcept
         SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT,
                           reinterpret_cast<LONG_PTR>(progman));
         if (GetWindow(hwnd, GW_OWNER) == progman) {
-            // Insert the desktop surface immediately behind the current
-            // foreground app so its icons stay over Progman/wallpaper without
-            // painting across the controller or another active application.
-            HWND foreground = GetForegroundWindow();
-            if (!foreground || foreground == hwnd || foreground == progman)
-                foreground = HWND_TOP;
-            if (!SetWindowPos(hwnd, foreground, origin.x, origin.y,
+            // Insert the desktop surface immediately behind the supplied
+            // foreground app so icons don't paint across controller windows.
+            if (!zOrderAnchor || zOrderAnchor == hwnd || zOrderAnchor == progman)
+                zOrderAnchor = HWND_TOP;
+            if (!SetWindowPos(hwnd, zOrderAnchor, origin.x, origin.y,
                     client.right, client.bottom,
                     SWP_NOACTIVATE | SWP_SHOWWINDOW)) return;
             if (g_state.iconView != nullptr) {
@@ -516,10 +514,11 @@ bool DesktopFallback::start(std::wstring& error)
     return true;
 }
 
-void DesktopFallback::show() noexcept
+void DesktopFallback::show(HWND zOrderAnchor) noexcept
 {
     const DWORD tid = threadId_.load();
-    if (tid != 0) PostThreadMessageW(tid, kShowFallback, 0, 0);
+    if (tid != 0) PostThreadMessageW(tid, kShowFallback,
+        reinterpret_cast<WPARAM>(zOrderAnchor), 0);
 }
 
 void DesktopFallback::hide() noexcept
@@ -600,7 +599,7 @@ DWORD DesktopFallback::run() noexcept
                 // empty, and a controller that stayed resident would otherwise
                 // keep presenting its startup snapshot.
                 populateDesktopIcons();
-                placeAndShowWallpaper();
+                placeAndShowWallpaper(reinterpret_cast<HWND>(message.wParam));
                 continue;
             }
             if (message.message == kHideFallback) {

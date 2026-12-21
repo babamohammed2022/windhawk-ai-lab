@@ -23,7 +23,7 @@ public:
     DesktopFallback& operator=(const DesktopFallback&) = delete;
 
     bool start(std::wstring& error);
-    void show() noexcept;
+    void show(HWND zOrderAnchor = nullptr) noexcept;
     void hide() noexcept;
     void stop() noexcept;
 

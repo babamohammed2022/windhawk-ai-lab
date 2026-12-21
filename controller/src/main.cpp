@@ -521,7 +521,7 @@ private:
             // The experimental shell owns the desktop and taskbar, but its real
             // Desktop view is empty. Show only the controller-owned icon layer;
             // never create or replace a taskbar and never synthesize shortcuts.
-            desktopFallback_.show();
+            desktopFallback_.show(hwnd_);
             logger_.warn(L"Desktop icon recovery layer shown; experimental "
                          L"shell and its single taskbar remain active");
             return;
@@ -542,7 +542,7 @@ private:
         if (nativeOwnsShell) {
             desktopFallback_.hide();
         } else {
-            desktopFallback_.show();
+            desktopFallback_.show(hwnd_);
         }
 
         if (shellFailureAlertShown_) return;
