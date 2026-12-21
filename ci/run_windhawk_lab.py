@@ -564,6 +564,22 @@ def ensure_windhawk_installed() -> dict:
             engine_inis = glob.glob(os.path.join(WINDHAWK_DIR, "**", "engine.ini"), recursive=True)
             clangs = glob.glob(os.path.join(WINDHAWK_DIR, "**", "clang++.exe"), recursive=True)
         log(f"Windhawk bootstrap exit={bootstrap.poll()} engine_ini={engine_inis[:4]} clang={clangs[:4]}")
+    if engine_inis and not clangs:
+        # Since Windhawk 2.0 the compiler is an optional development-tools
+        # component, installed with the same-version /DEVTOOLS reinstall.
+        setup_path = os.path.join(os.path.dirname(WINDHAWK_INSTALLER_CACHE),
+                                  f"windhawk_setup_devtools_{WINDHAWK_VERSION}.exe")
+        setup_url = (f"https://github.com/ramensoftware/windhawk/releases/download/"
+                     f"{WINDHAWK_VERSION}/windhawk_setup.exe")
+        log(f"Downloading Windhawk development-tools installer {setup_url}")
+        urllib.request.urlretrieve(setup_url, setup_path)
+        log("Installing optional Windhawk compiler tools")
+        subprocess.run([
+            setup_path, "/S", "/PORTABLE", "/AUTO_REINSTALL", "/DEVTOOLS",
+            "/LANG=1033", f"/D={WINDHAWK_DIR}"], check=True)
+        engine_inis = glob.glob(os.path.join(WINDHAWK_DIR, "**", "engine.ini"), recursive=True)
+        clangs = glob.glob(os.path.join(WINDHAWK_DIR, "**", "clang++.exe"), recursive=True)
+        log(f"After devtools installer: engine_ini={engine_inis[:4]} clang={clangs[:4]}")
     if not engine_inis or not clangs:
         root_entries = []
         for root, dirs, files in os.walk(WINDHAWK_DIR):
