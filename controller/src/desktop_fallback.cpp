@@ -431,7 +431,10 @@ void placeAndShowWallpaper() noexcept
         SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT,
                           reinterpret_cast<LONG_PTR>(progman));
         if (GetWindow(hwnd, GW_OWNER) == progman) {
-            if (!SetWindowPos(hwnd, HWND_TOP, origin.x, origin.y,
+            // Keep the wallpaper/icon surface at the back of the top-level
+            // z-order. As an owned popup it remains above Progman, but unlike
+            // HWND_TOP it will not cover controller/application windows.
+            if (!SetWindowPos(hwnd, HWND_BOTTOM, origin.x, origin.y,
                     client.right, client.bottom,
                     SWP_NOACTIVATE | SWP_SHOWWINDOW)) return;
             if (g_state.iconView != nullptr) {
