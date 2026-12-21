@@ -72,6 +72,23 @@ and native Windows Explorer.
   native restore. If the image is unavailable, it paints the system desktop
   color. The icon list does not enumerate every virtual shell namespace item.
   This is best-effort continuity, not a replacement shell.
+- **Experimental-shell status indicators (initial fallback).** While the
+  experimental Explorer is active, a controller-owned message window registers
+  network, volume, and (when a battery is detected) battery notification icons
+  with unique private GUIDs via `Shell_NotifyIconW`. It reads live network-link,
+  default audio-endpoint, and power status; it removes its registrations after
+  native Explorer is restored. The 8.1 network, volume, and battery artwork is
+  downloaded lazily from Microsoft's symbol server, checked against pinned
+  SHA-256 digests, and mapped strictly as PE resources (`LOAD_LIBRARY_AS_DATAFILE`;
+  no code from these three DLLs is executed). If download/resource extraction
+  fails, small local glyphs are used. Volume clicks launch the system
+  `%WINDIR%\\System32\\SndVol.exe -f <packed-screen-point>` with the tray
+  click/keyboard anchor, matching the Windhawk mod's launch method; plain
+  `sndvol.exe` is only a fallback if that launch fails. Network and battery
+  clicks currently open Network Connections and Power Options respectively.
+  This is not yet the original
+  Windows battery/network flyout; the version-specific battery flyout remains
+  a separate, unverified follow-up.
 - **Controller crash logger.** `crash_logger.cpp` pre-opens the log handle at
   startup, pins the module with `GetModuleHandleExW`, installs a vectored
   exception handler and unhandled exception filter, and writes a fixed-buffer

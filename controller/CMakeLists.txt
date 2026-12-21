@@ -16,6 +16,7 @@ add_library(explorer81_core STATIC
     src/sha256.cpp
     src/shell_monitor.cpp
     src/shell_switch.cpp
+    src/system_tray_icons.cpp
     src/winutil.cpp
 )
 target_include_directories(explorer81_core PUBLIC src)
@@ -34,6 +35,8 @@ target_link_libraries(explorer81_core PUBLIC
     user32
     shell32
     ole32
+    uuid
+    iphlpapi
     windowscodecs
     gdi32
 )

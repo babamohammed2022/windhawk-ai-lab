@@ -5,6 +5,7 @@
 #include "manifest.h"
 #include "shell_monitor.h"
 #include "shell_switch.h"
+#include "system_tray_icons.h"
 #include "winutil.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -79,6 +80,7 @@ public:
     ~ControllerWindow()
     {
         shellMonitor_.stop();
+        systemTrayIcons_.stop();
         cancel_.store(true);
         if (worker_.joinable()) {
             worker_.join();
@@ -178,6 +180,15 @@ public:
         } else {
             logger_.warn(L"Current shell is unknown/unverified at startup: " +
                          shellError);
+        }
+        if (experimentalActive_) {
+            std::wstring trayError;
+            if (systemTrayIcons_.start(trayError)) {
+                logger_.info(L"Real-state notification indicators started for "
+                             L"the experimental shell");
+            } else {
+                logger_.warn(L"System tray indicators unavailable: " + trayError);
+            }
         }
 
         Manifest manifest;
@@ -625,8 +636,9 @@ private:
             L"This build is experimental and non-final: taskbar buttons and "
             L"tray icons may be incomplete. If shell initialization is partial "
             L"or Explorer exits, the controller can show an independent "
-            L"wallpaper fallback; it does not replace missing task buttons or "
-            L"notification icons.\r\n\r\n"
+            L"wallpaper fallback. While the experimental shell is active, it "
+            L"can register network, volume and battery status indicators; "
+            L"these are controller-owned fallbacks, not Windows system applets.\r\n\r\n"
             L"Recovery is one click: Restore Native Explorer. Keep this "
             L"controller open while experimental Explorer is active.\r\n\r\n"
             L"Use the experimental Windows 8.1 Explorer for this session?";
@@ -880,12 +892,25 @@ private:
         } else if (result.action == Action::UseExperimental) {
             cacheVerified_ = result.cacheVerified;
             experimentalActive_ = result.ok;
+            if (result.ok) {
+                std::wstring trayError;
+                if (systemTrayIcons_.start(trayError)) {
+                    logger_.info(L"Real-state network, volume and battery "
+                                 L"notification indicators started");
+                } else {
+                    logger_.warn(L"Could not start system tray indicators: " +
+                                 trayError);
+                }
+            }
             setProgress(result.ok ? 1000 : 0);
         } else if (result.action == Action::RestoreNative) {
             if (result.ok) {
                 experimentalActive_ = false;
                 shellFailureAlertShown_ = false;
                 desktopFallback_.hide();
+                systemTrayIcons_.stop();
+                logger_.info(L"Removed controller-owned status indicators "
+                             L"after native Explorer restore");
                 setProgress(1000);
             }
         }
@@ -972,6 +997,7 @@ private:
     WinProcessWatcher monitorWatcher_;
     ShellMonitor shellMonitor_;
     DesktopFallback desktopFallback_;
+    SystemTrayIcons systemTrayIcons_;
     std::filesystem::path manifestPath_;
     std::filesystem::path cacheDir_;
     std::filesystem::path logPath_;

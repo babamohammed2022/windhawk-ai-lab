@@ -19,4 +19,11 @@
 - **Ported material:** the three-frame Windows 8.1 Start PNG sprite (`kStartPngBase64`, 50 x 41 pixels per frame) and the Win8.1 Start-button drawing behavior: hover tint/fade, animated gleam, hover/pressed sprite compositing, sprite alignment and edge cleanup.
 - **Local representation:** the exact upstream Base64 literal is in `src/start_button_taskbar_recreation.h`, decoded at runtime with the same six-bit-to-byte approach, then loaded by GDI+ from a memory stream. The rendering adaptation is in `src/dllmain.cpp`.
 
+## Windows 8.1 notification-area artwork references
+
+- **Reference implementation:** Windows 7/8/8.1 Taskbar Recreation (Windhawk), by babamohammed2022, <https://github.com/babamohammed2022/windhawk-mods/blob/patch-80/mods/win81-taskbar-recreation.wh.cpp>.
+- **Upstream source license:** GPL-3.0-or-later.
+- **Referenced files:** Windows 8.1 `pnidui.dll`, `SndVolSSO.dll`, and `batmeter.dll` resource payloads. The controller downloads them from Microsoft's symbol server only after the experimental shell is enabled, checks exact byte counts and pinned SHA-256 digests, and maps them as data-only resources for their icon artwork. It does not execute these three payloads. The original battery flyout DLL is not yet included in this stage.
+- **Microsoft terms:** The binaries are Microsoft system files and remain subject to Microsoft's applicable terms; they are not relicensed by this project.
+
 This Explorer81 source distribution is licensed under GPL-3.0-or-later (see `LICENSE`). Windows system files and other third-party binaries retain their separate terms; they are not covered by the project source license.
