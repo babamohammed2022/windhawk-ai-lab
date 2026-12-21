@@ -294,18 +294,21 @@ private:
 
     bool createControls()
     {
-        uiFont_ = CreateFontW(
-            -15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-            DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-        bannerFont_ = CreateFontW(
-            -15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-            DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
-        restoreFont_ = CreateFontW(
-            -15, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-            DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+        NONCLIENTMETRICSW metrics{};
+        metrics.cbSize = sizeof(metrics);
+        LOGFONTW messageFont{};
+        if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics),
+                                  &metrics, 0)) {
+            messageFont = metrics.lfMessageFont;
+        } else {
+            messageFont.lfHeight = -12;
+            messageFont.lfWeight = FW_NORMAL;
+            wcscpy_s(messageFont.lfFaceName, L"Segoe UI");
+        }
+        uiFont_ = CreateFontIndirectW(&messageFont);
+        messageFont.lfWeight = FW_BOLD;
+        bannerFont_ = CreateFontIndirectW(&messageFont);
+        restoreFont_ = CreateFontIndirectW(&messageFont);
         logFont_ = CreateFontW(
             -13, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
             OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
