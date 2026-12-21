@@ -50,6 +50,7 @@ struct WallpaperState {
     HWND window = nullptr;
     std::vector<DesktopIconItem> icons;
     HBITMAP bitmap = nullptr;
+    HFONT iconTitleFont = nullptr;
     UINT bitmapWidth = 0;
     UINT bitmapHeight = 0;
     bool initSucceeded = false;
@@ -255,12 +256,38 @@ void populateDesktopIcons() noexcept
     }
 }
 
+void refreshIconTitleFont() noexcept
+{
+    LOGFONTW description{};
+    if (!SystemParametersInfoW(SPI_GETICONTITLELOGFONT, sizeof(description),
+                               &description, 0)) {
+        NONCLIENTMETRICSW metrics{};
+        metrics.cbSize = sizeof(metrics);
+        if (SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics),
+                                  &metrics, 0))
+            description = metrics.lfMessageFont;
+    }
+    if (description.lfFaceName[0] == L'\0') {
+        description.lfHeight = -12;
+        wcscpy_s(description.lfFaceName, L"Segoe UI");
+    }
+    HFONT font = CreateFontIndirectW(&description);
+    if (font) {
+        if (g_state.iconTitleFont) DeleteObject(g_state.iconTitleFont);
+        g_state.iconTitleFont = font;
+    }
+}
+
 void layoutDesktopIcons(int width, int height) noexcept
 {
+    if (!g_state.iconTitleFont) refreshIconTitleFont();
+    ICONMETRICSW metrics{};
+    metrics.cbSize = sizeof(metrics);
+    SystemParametersInfoW(SPI_GETICONMETRICS, sizeof(metrics), &metrics, 0);
     const int iconWidth = std::max(24, GetSystemMetrics(SM_CXICON));
     const int iconHeight = std::max(24, GetSystemMetrics(SM_CYICON));
-    const int cellWidth = std::max(88, iconWidth + 40);
-    const int cellHeight = iconHeight + 58;
+    const int cellWidth = std::max(iconWidth + 8, metrics.iHorzSpacing);
+    const int cellHeight = std::max(iconHeight + 8, metrics.iVertSpacing);
     const int rows = std::max(1, (height - 16) / cellHeight);
     for (size_t i = 0; i < g_state.icons.size(); ++i) {
         const int column = static_cast<int>(i / static_cast<size_t>(rows));
@@ -281,6 +308,9 @@ void drawDesktopIcons(HDC dc) noexcept
     const int iconWidth = std::max(24, GetSystemMetrics(SM_CXICON));
     const int iconHeight = std::max(24, GetSystemMetrics(SM_CYICON));
     const int oldMode = SetBkMode(dc, TRANSPARENT);
+    HGDIOBJ oldFont = nullptr;
+    if (g_state.iconTitleFont)
+        oldFont = SelectObject(dc, g_state.iconTitleFont);
     for (const auto& item : g_state.icons) {
         if (item.icon)
             DrawIconEx(dc, item.iconX, item.iconY, item.icon, iconWidth,
@@ -297,6 +327,7 @@ void drawDesktopIcons(HDC dc) noexcept
         DrawTextW(dc, item.label.c_str(), -1, &text,
             DT_CENTER | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
     }
+    if (oldFont && oldFont != HGDI_ERROR) SelectObject(dc, oldFont);
     SetBkMode(dc, oldMode);
 }
 
@@ -343,13 +374,18 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
         }
         return 0;
     }
-    case WM_SETTINGCHANGE:
+    case WM_SETTINGCHANGE: {
+        refreshIconTitleFont();
         if (wParam == SPI_SETDESKWALLPAPER ||
             (lParam != 0 && _wcsicmp(reinterpret_cast<const wchar_t*>(lParam),
-                                     L"Control Panel\\Desktop") == 0)) {
-            if (loadCurrentWallpaper()) InvalidateRect(hwnd, nullptr, FALSE);
-        }
+                                     L"Control Panel\\Desktop") == 0))
+            loadCurrentWallpaper();
+        RECT client{};
+        if (GetClientRect(hwnd, &client))
+            layoutDesktopIcons(client.right, client.bottom);
+        InvalidateRect(hwnd, nullptr, FALSE);
         return 0;
+    }
     case WM_DISPLAYCHANGE:
         if (g_state.visible) placeAndShowWallpaper(GetForegroundWindow());
         return 0;
@@ -359,6 +395,10 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
         return 0;
     case WM_DESTROY:
         clearDesktopIcons();
+        if (g_state.iconTitleFont) {
+            DeleteObject(g_state.iconTitleFont);
+            g_state.iconTitleFont = nullptr;
+        }
         g_state.window = nullptr;
         g_state.visible = false;
         return 0;
