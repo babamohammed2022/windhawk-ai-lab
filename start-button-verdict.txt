@@ -1,0 +1,2 @@
+start-button-verdict=PASS white Start sprite pixels visible
+start-white-pixels=410

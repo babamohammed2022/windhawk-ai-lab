@@ -1,0 +1,87 @@
+clock-click-injected=1
+clock-click-point=981,748
+clock-flyout-window-match=1
+--- visible windows before click ---
+2016e [Shell_TrayWnd] '' rect=0,728,1024,768
+10200 [PseudoConsoleWindow] '' rect=0,0,0,0
+20144 [CASCADIA_HOSTING_WINDOW_CLASS] 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' rect=-7,26,1031,661
+30130 [Wrp81ExplorerAlpha2ControllerWindow] 'Explorer8.1 Controller Alpha 3 - Experimental Shell Alpha 2 (Non-Final)' rect=-32000,-32000,-31840,-31972
+201a6 [Progman] 'Program Manager' rect=0,0,1024,768
+
+--- visible windows after click ---
+2010c [ClockFlyoutWindow] '' rect=679,472,1017,721
+2016e [Shell_TrayWnd] '' rect=0,728,1024,768
+10200 [PseudoConsoleWindow] '' rect=0,0,0,0
+20144 [CASCADIA_HOSTING_WINDOW_CLASS] 'C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent' rect=-7,26,1031,661
+30130 [Wrp81ExplorerAlpha2ControllerWindow] 'Explorer8.1 Controller Alpha 3 - Experimental Shell Alpha 2 (Non-Final)' rect=-32000,-32000,-31840,-31972
+201a6 [Progman] 'Program Manager' rect=0,0,1024,768
+2010c [ClockFlyoutWindow] '' vis=1 rect=679,472,1017,721
+  2010e [DirectUIHWND] '' vis=1 rect=680,473,1016,720
+    20110 [CtrlNotifySink] '' vis=1 rect=694,517,862,652
+      20106 [SysMonthCal32] '' vis=1 rect=694,517,862,652
+    20108 [CtrlNotifySink] '' vis=1 rect=872,516,1002,646
+      300c2 [ClockWndMain] '' vis=1 rect=872,516,1002,646
+    20102 [CtrlNotifySink] '' vis=1 rect=905,650,968,667
+      50028 [DigitalClock] '' vis=1 rect=905,650,968,667
+        3003a [Static] '2:24:13 PM' vis=1 rect=905,650,965,665
+    3003c [CtrlNotifySink] '' vis=0 rect=680,512,680,512
+      3004c [ClockWndMain] '' vis=0 rect=680,512,810,642
+    3005a [CtrlNotifySink] '' vis=0 rect=680,512,680,512
+      4006a [DigitalClock] '' vis=0 rect=680,512,810,642
+        200b0 [Static] '' vis=0 rect=680,512,810,642
+    300ac [CtrlNotifySink] '' vis=0 rect=680,512,680,512
+      3004e [ClockWndMain] '' vis=0 rect=680,512,810,642
+    40026 [CtrlNotifySink] '' vis=0 rect=680,512,680,512
+      200b4 [DigitalClock] '' vis=0 rect=680,512,810,642
+        200bc [Static] '' vis=0 rect=680,512,810,642
+401ea [tooltips_class32] '' vis=0 rect=0,0,0,0
+501f4 [tooltips_class32] '' vis=0 rect=0,0,0,0
+401fa [tooltips_class32] '' vis=0 rect=0,0,0,0
+2020c [tooltips_class32] '' vis=0 rect=0,0,0,0
+5018e [tooltips_class32] '' vis=0 rect=0,0,0,0
+30182 [tooltips_class32] '' vis=0 rect=0,0,0,0
+401e6 [tooltips_class32] '' vis=0 rect=0,0,0,0
+2016e [Shell_TrayWnd] '' vis=1 rect=0,728,1024,768
+  200b2 [Start] 'Start' vis=1 rect=0,728,54,768
+  300a8 [TrayNotifyWnd] '' vis=1 rect=768,728,1024,768
+    20172 [TrayClockWClass] '' vis=1 rect=946,729,1016,767
+    5014e [TrayShowDesktopButtonWClass] '' vis=1 rect=1016,728,1024,768
+    60156 [TrayInputIndicatorWClass] 'Tray Input Indicator' vis=1 rect=910,729,946,767
+      30186 [Button] '' vis=1 rect=910,729,946,767
+      40146 [Button] '' vis=1 rect=910,729,910,767
+    50184 [SysPager] '' vis=1 rect=781,728,845,768
+      b01d2 [ToolbarWindow32] 'User Promoted Notification Area' vis=1 rect=781,728,845,768
+    401d6 [ToolbarWindow32] 'System Promoted Notification Area' vis=1 rect=845,728,910,768
+    501d8 [Button] '' vis=1 rect=768,729,781,767
+  20206 [ReBarWindow32] '' vis=1 rect=50,728,768,768
+    20208 [MSTaskSwWClass] 'Running applications' vis=1 rect=52,728,768,768
+      2020a [MSTaskListWClass] 'Running applications' vis=1 rect=52,728,768,768
+401f8 [tooltips_class32] '' vis=0 rect=0,0,0,0
+5018a [tooltips_class32] '' vis=0 rect=0,0,0,0
+30088 [NotifyIconOverflowWindow] '' vis=0 rect=718,623,831,728
+  3018c [SysLink] '' vis=0 rect=742,691,807,706
+  a01d4 [ToolbarWindow32] 'Overflow Notification Area' vis=0 rect=755,638,793,670
+201a0 [Worker Window] '' vis=0 rect=0,0,0,0
+201b8 [tooltips_class32] '' vis=0 rect=0,0,0,0
+2020e [TaskListThumbnailWnd] '' vis=0 rect=0,0,0,0
+20170 [ClockFlyoutWindow] '' vis=0 rect=0,0,136,39
+201b6 [WorkerW] '' vis=0 rect=0,0,0,0
+201b0 [GDI+ Hook Window Class] 'GDI+ Window (explorer.exe)' vis=0 rect=0,0,1,1
+201a4 [WorkerW] '' vis=0 rect=0,0,136,39
+20126 [WorkerW] '' vis=0 rect=0,0,136,39
+2011e [WorkerW] '' vis=0 rect=0,0,136,39
+4015c [DDEMLEvent] '' vis=0 rect=0,0,0,0
+6008c [DDEMLMom] '' vis=0 rect=0,0,0,0
+201a6 [Progman] 'Program Manager' vis=1 rect=0,0,1024,768
+  201a8 [SHELLDLL_DefView] '' vis=1 rect=0,0,1024,768
+    201aa [SysListView32] 'FolderView' vis=1 rect=0,0,1024,768
+      201ba [SysHeader32] '' vis=0 rect=0,0,0,0
+200d0 [MSCTFIME UI] 'MSCTFIME UI' vis=0 rect=0,0,0,0
+2019c [IME] 'Default IME' vis=0 rect=0,0,0,0
+201fe [MSCTFIME UI] 'MSCTFIME UI' vis=0 rect=0,0,0,0
+200b8 [IME] 'Default IME' vis=0 rect=0,0,0,0
+201b2 [IME] 'Default IME' vis=0 rect=0,0,0,0
+20128 [IME] 'Default IME' vis=0 rect=0,0,0,0
+201ae [MSCTFIME UI] 'MSCTFIME UI' vis=0 rect=0,0,0,0
+30178 [IME] 'Default IME' vis=0 rect=0,0,0,0
+

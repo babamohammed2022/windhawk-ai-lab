@@ -1,0 +1,1 @@
+tray-verdict=PASS shell rendered the local-copy icon and delivered a click callback

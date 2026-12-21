@@ -1,0 +1,1 @@
+desktop-icon-verdict=FAIL native-items=0 fallback-visible=0 fallback-real-items=-1 shell-tray-count=1

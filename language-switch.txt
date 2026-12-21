@@ -1,0 +1,12 @@
+language-switch-trigger=flyout-row-2
+language-test-target-window-ready=1
+language-test-target-window-focused=1
+language-test-window-thread=3892
+language-switch-target-thread=3892
+language-switch-hkl-before=0x0000000004090409
+language-switch-hkl-requested=0x0000000008090809
+language-switch-hkl-after=0x0000000004090409
+language-switch-hkl-cross-process=0x0000000004090409
+language-switch-request-status=1
+language-switch-row-clicked=1
+language-switch-observed=0

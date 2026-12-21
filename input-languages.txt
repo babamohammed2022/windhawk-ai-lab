@@ -1,0 +1,4 @@
+WARNING: If the Windows Display Language has changed, it will take effect after the next sign-in.
+WARNING: If the Windows Display Language has changed, it will take effect after the next sign-in.
+en-US en-GB: 0409:00000409,0809:00000809
+default-input-method: 0809:00000809
