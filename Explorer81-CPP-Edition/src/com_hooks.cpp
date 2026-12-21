@@ -2322,7 +2322,7 @@ static void Wrp81PrivLayout() noexcept;
 // Private tray surface: owner-drawn child that paints the registered icons into
 // a 32-bit DIB with alpha forced to 255 (per-pixel-alpha safe) on the sampled
 // taskbar colour, and forwards mouse input to the icon owners (callback model of
-// SendPrivateIconEvent). Disable with WRP81_PRIVATE_TRAY=0.
+// SendPrivateIconEvent). Opt-in only (WRP81_PRIVATE_TRAY=1); default keeps the native tray.
 static int Wrp81PrivHit(int x, int cw) noexcept {
     int slot = 0;
     for (int i = 0; i < 128; ++i) {
@@ -2411,7 +2411,7 @@ static void Wrp81PrivLayout() noexcept {
     try {
         if (g_trayHooked == nullptr) return;
         const char* e = std::getenv("WRP81_PRIVATE_TRAY");
-        if (e != nullptr && e[0] == '0') return;
+        if (e == nullptr || e[0] != '1') return;  // opt-in only: default is the native tray
         int n = 0;
         for (int i = 0; i < 128; ++i) if (g_privIcons[i].used && g_privIcons[i].icon) ++n;
         HWND notify = FindWindowExW(g_trayHooked, nullptr, L"TrayNotifyWnd", nullptr);
