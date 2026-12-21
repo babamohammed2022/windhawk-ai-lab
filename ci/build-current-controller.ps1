@@ -1,5 +1,13 @@
 param([string]$BuildDirectory = 'controller/build-ci')
 $ErrorActionPreference = 'Stop'
+$evidenceDirectory = Join-Path $env:RUNNER_TEMP 'e81-current'
+New-Item -ItemType Directory -Force -Path $evidenceDirectory | Out-Null
+$transcriptPath = Join-Path $evidenceDirectory 'controller-build-transcript.txt'
+Start-Transcript -Path $transcriptPath -Force | Out-Null
+trap {
+  try { Stop-Transcript | Out-Null } catch {}
+  throw
+}
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $repoRoot
 
@@ -37,3 +45,4 @@ if ($LASTEXITCODE -ne 0) { throw "Controller/core-test build failed: $LASTEXITCO
 & ctest --test-dir $buildPath --output-on-failure
 if ($LASTEXITCODE -ne 0) { throw "Native Windows core tests failed: $LASTEXITCODE" }
 Write-Host "Built updated controller: $(Join-Path $buildPath 'explorer81_controller.exe')"
+Stop-Transcript | Out-Null
