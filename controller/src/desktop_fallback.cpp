@@ -198,6 +198,9 @@ void clearDesktopIcons() noexcept
         if (icon.icon) DestroyIcon(icon.icon);
     }
     g_state.icons.clear();
+    if (g_state.window && IsWindow(g_state.window))
+        SetPropW(g_state.window, L"Wrp81.DesktopIconCount",
+                 reinterpret_cast<HANDLE>(static_cast<ULONG_PTR>(1)));
 }
 
 void populateDesktopIcons() noexcept
@@ -245,6 +248,11 @@ void populateDesktopIcons() noexcept
     }
     if (enumeration) enumeration->Release();
     if (desktop) desktop->Release();
+    if (g_state.window && IsWindow(g_state.window)) {
+        const ULONG_PTR storedCount = static_cast<ULONG_PTR>(g_state.icons.size()) + 1;
+        SetPropW(g_state.window, L"Wrp81.DesktopIconCount",
+                 reinterpret_cast<HANDLE>(storedCount));
+    }
 }
 
 void layoutDesktopIcons(int width, int height) noexcept

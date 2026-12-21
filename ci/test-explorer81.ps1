@@ -256,10 +256,8 @@ public static class W {
   static int FallbackListCount(IntPtr host,uint controllerPid){
     uint owner;GetWindowThreadProcessId(host,out owner);
     if(owner!=controllerPid||!C(host).Equals("Wrp81IndependentDesktopWallpaper",StringComparison.OrdinalIgnoreCase))return -1;
-    int count=-1;
-    EnumChildWindows(host,(c,l)=>{if(C(c).Equals("SysListView32",StringComparison.OrdinalIgnoreCase)){
-      count=SendMessage(c,0x1004,IntPtr.Zero,IntPtr.Zero).ToInt32();return false;}return true;},IntPtr.Zero);
-    return count;}
+    IntPtr stored=GetProp(host,"Wrp81.DesktopIconCount");
+    return stored==IntPtr.Zero?-1:stored.ToInt32()-1;}
   public static int FallbackIconCount(uint pid){
     int count=-1;
     EnumWindows((h,l)=>{
