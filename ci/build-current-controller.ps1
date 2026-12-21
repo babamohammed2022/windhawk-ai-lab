@@ -57,5 +57,45 @@ Invoke-LoggedNative -Executable 'cmake' -NativeArgs @(
 Invoke-LoggedNative -Executable 'ctest' -NativeArgs @(
   '--test-dir', $buildPath, '--output-on-failure'
 ) -FailureMessage 'Native Windows core tests failed'
-Write-Host "Built updated controller: $(Join-Path $buildPath 'explorer81_controller.exe')"
+$controllerExe = Join-Path $buildPath 'explorer81_controller.exe'
+Write-Host "Built updated controller: $controllerExe"
+
+# Produce a ready-to-run Windows x64 bundle for manual user testing as well as
+# the CI evidence artifact. Keep it out of the source tree.
+$package = Join-Path $evidenceDirectory 'Explorer81-Controller'
+New-Item -ItemType Directory -Force -Path $package | Out-Null
+Copy-Item $controllerExe (Join-Path $package 'explorer81_controller.exe') -Force
+Copy-Item (Join-Path $repoRoot 'controller/manifest.txt') (Join-Path $package 'manifest.txt') -Force
+@'
+Explorer81 Controller - experimental test build
+
+1. Extract this folder on a Windows x64 PC.
+2. Run explorer81_controller.exe. Keep this controller window open while
+   Explorer 8.1 is active.
+3. Use "Prepare Files" to download and verify the pinned shell files.
+4. Choose "Use Experimental Explorer 8.1" only in a disposable test session.
+5. Use "Restore Native Explorer" to return to normal Windows Explorer.
+
+This is an experimental, non-final shell replacement. Test only if you can
+restore the native shell; do not use on a production-critical session. The
+controller does not modify Winlogon Shell or HKLM and operates per session.
+The volume flyout behavior is still under investigation.
+'@ | Set-Content -Path (Join-Path $package 'README.txt') -Encoding UTF8
+
+# Include any non-Windows GCC runtime DLLs required by the executable.
+$objdump = Join-Path $toolBin 'objdump.exe'
+if (Test-Path $objdump) {
+  $dependencies = & $objdump -p $controllerExe 2>$null |
+    ForEach-Object { if ($_ -match '^\s*DLL Name:\s*(.+)$') { $Matches[1].Trim() } } |
+    Sort-Object -Unique
+  foreach ($dependency in $dependencies) {
+    $runtimeDll = Join-Path $toolBin $dependency
+    if ((Test-Path $runtimeDll) -and !(Test-Path (Join-Path $env:WINDIR "System32\$dependency"))) {
+      Copy-Item $runtimeDll (Join-Path $package $dependency) -Force
+    }
+  }
+}
+$zipPath = Join-Path $evidenceDirectory 'Explorer81-Controller-Windows-x64.zip'
+Compress-Archive -Path (Join-Path $package '*') -DestinationPath $zipPath -Force
+Write-Host "Ready-to-test package: $zipPath"
 Stop-Transcript | Out-Null
