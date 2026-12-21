@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cwchar>
 #include <cstring>
 #include <new>
@@ -2309,11 +2310,140 @@ struct Wrp81TrayWireData { DWORD magic, message; Wrp81TrayWireIcon icon; };
 struct Wrp81PrivateIcon {
     DWORD owner32, id, callback, version;
     wchar_t tip[128];
+    HICON icon;
     bool used;
 };
 static Wrp81PrivateIcon g_privIcons[128];
 static std::atomic<int> g_privAdds{0}, g_privDels{0};
 static HWND g_trayHooked = nullptr;
+static HWND g_privWnd = nullptr;
+static void Wrp81PrivLayout() noexcept;
+
+// Private tray surface: owner-drawn child that paints the registered icons into
+// a 32-bit DIB with alpha forced to 255 (per-pixel-alpha safe) on the sampled
+// taskbar colour, and forwards mouse input to the icon owners (callback model of
+// SendPrivateIconEvent). Disable with WRP81_PRIVATE_TRAY=0.
+static int Wrp81PrivHit(int x, int cw) noexcept {
+    int slot = 0;
+    for (int i = 0; i < 128; ++i) {
+        if (!g_privIcons[i].used || !g_privIcons[i].icon) continue;
+        if (x >= slot * 20 + 2 && x < slot * 20 + 22 && slot * 20 + 22 <= cw) return i;
+        ++slot;
+    }
+    return -1;
+}
+static LRESULT CALLBACK Wrp81PrivProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_ERASEBKGND: return 1;
+    case WM_TIMER: Wrp81PrivLayout(); return 0;
+    case WM_PAINT: {
+        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
+        RECT rc; GetClientRect(h, &rc);
+        const int cw = rc.right, ch = rc.bottom;
+        if (cw > 0 && ch > 0) {
+            BITMAPINFO bi; std::memset(&bi, 0, sizeof(bi));
+            bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            bi.bmiHeader.biWidth = cw; bi.bmiHeader.biHeight = -ch;
+            bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+            void* bits = nullptr;
+            HBITMAP bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+            HDC mem = CreateCompatibleDC(dc);
+            if (bmp && mem && bits) {
+                HGDIOBJ old = SelectObject(mem, bmp);
+                COLORREF bg = RGB(26, 130, 215);
+                HWND par = GetParent(h);
+                HDC pdc = GetDC(par);
+                if (pdc) {
+                    RECT pr; GetClientRect(par, &pr);
+                    COLORREF c = GetPixel(pdc, pr.left + 1, pr.bottom / 2);
+                    if (c != CLR_INVALID) bg = c;
+                    ReleaseDC(par, pdc);
+                }
+                HBRUSH br = CreateSolidBrush(bg);
+                FillRect(mem, &rc, br); DeleteObject(br);
+                int slot = 0;
+                for (int i = 0; i < 128; ++i) {
+                    if (!g_privIcons[i].used || !g_privIcons[i].icon) continue;
+                    if (slot * 20 + 22 > cw) break;
+                    DrawIconEx(mem, slot * 20 + 2 + 2, (ch - 16) / 2, g_privIcons[i].icon,
+                        16, 16, 0, nullptr, DI_NORMAL);
+                    ++slot;
+                }
+                GdiFlush();
+                unsigned char* px = static_cast<unsigned char*>(bits);
+                for (int i = 0; i < cw * ch; ++i) px[i * 4 + 3] = 255;
+                BitBlt(dc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
+                SelectObject(mem, old);
+            }
+            if (mem) DeleteDC(mem);
+            if (bmp) DeleteObject(bmp);
+        }
+        EndPaint(h, &ps); return 0;
+    }
+    case WM_LBUTTONUP: case WM_RBUTTONUP: case WM_LBUTTONDBLCLK: {
+        RECT rc; GetClientRect(h, &rc);
+        int i = Wrp81PrivHit((short)LOWORD(l), rc.right);
+        if (i >= 0 && g_privIcons[i].callback) {
+            HWND owner = reinterpret_cast<HWND>(static_cast<ULONG_PTR>(g_privIcons[i].owner32));
+            if (IsWindow(owner)) {
+                POINT pt; GetCursorPos(&pt);
+                UINT ev = m == WM_LBUTTONUP ? WM_LBUTTONUP : m == WM_RBUTTONUP ? WM_RBUTTONUP : WM_LBUTTONDBLCLK;
+                const bool v4 = g_privIcons[i].version > 3;
+                WPARAM wp = v4 ? (WPARAM)MAKELONG(pt.x, pt.y) : (WPARAM)g_privIcons[i].id;
+                LPARAM lp = (LPARAM)(ev | ((v4 ? g_privIcons[i].id : 0) << 16));
+                AllowSetForegroundWindow(ASFW_ANY);
+                PostMessageW(owner, g_privIcons[i].callback, wp, lp);
+                if (m == WM_RBUTTONUP)
+                    PostMessageW(owner, g_privIcons[i].callback, wp,
+                        (LPARAM)(0x7B | ((v4 ? g_privIcons[i].id : 0) << 16)));  // WM_CONTEXTMENU
+                char ln[160]; std::snprintf(ln, sizeof(ln),
+                    "wrp81: private-tray click icon=%d owner=%p cb=0x%X ev=0x%X\r\n",
+                    i, (void*)owner, g_privIcons[i].callback, ev);
+                Wrp81LogMessage(ln);
+            }
+        }
+        return 0;
+    }
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+static void Wrp81PrivLayout() noexcept {
+    try {
+        if (g_trayHooked == nullptr) return;
+        const char* e = std::getenv("WRP81_PRIVATE_TRAY");
+        if (e != nullptr && e[0] == '0') return;
+        int n = 0;
+        for (int i = 0; i < 128; ++i) if (g_privIcons[i].used && g_privIcons[i].icon) ++n;
+        HWND notify = FindWindowExW(g_trayHooked, nullptr, L"TrayNotifyWnd", nullptr);
+        if (!notify) return;
+        HWND pager = FindWindowExW(notify, nullptr, L"SysPager", nullptr);
+        RECT pr = {0, 0, 0, 0};
+        if (pager && IsWindowVisible(pager)) {
+            GetWindowRect(pager, &pr);
+            MapWindowPoints(nullptr, notify, reinterpret_cast<POINT*>(&pr), 2);
+        } else return;
+        if (!g_privWnd) {
+            WNDCLASSW wc; std::memset(&wc, 0, sizeof(wc));
+            wc.lpfnWndProc = Wrp81PrivProc; wc.hInstance = GetModuleHandleW(nullptr);
+            wc.lpszClassName = L"Wrp81PrivateTray"; wc.style = CS_DBLCLKS;
+            wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+            RegisterClassW(&wc);
+            g_privWnd = CreateWindowExW(0, L"Wrp81PrivateTray", L"", WS_CHILD,
+                0, 0, 1, 1, notify, nullptr, wc.hInstance, nullptr);
+            if (g_privWnd) {
+                SetTimer(g_privWnd, 1, 1000, nullptr);
+                Wrp81LogMessage("wrp81: private-tray window created\r\n");
+            }
+        }
+        if (!g_privWnd) return;
+        if (n == 0) { ShowWindow(g_privWnd, SW_HIDE); return; }
+        int w = n * 20 + 4; int pw = pr.right - pr.left;
+        if (w > pw && pw > 0) w = pw;
+        SetWindowPos(g_privWnd, HWND_TOP, pr.left, pr.top, w, pr.bottom - pr.top,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        InvalidateRect(g_privWnd, nullptr, FALSE);
+    } catch (...) {}
+}
 
 static LRESULT CALLBACK Wrp81TraySubclass(HWND h, UINT m, WPARAM w, LPARAM l,
     UINT_PTR id, DWORD_PTR) {
@@ -2334,7 +2464,9 @@ static LRESULT CALLBACK Wrp81TraySubclass(HWND h, UINT m, WPARAM w, LPARAM l,
                     if (!g_privIcons[i].used && freeSlot < 0) freeSlot = i;
                 }
                 if (wire.message == 2 /*NIM_DELETE*/) {
-                    if (slot >= 0) { g_privIcons[slot].used = false; ++g_privDels; }
+                    if (slot >= 0) { if (g_privIcons[slot].icon) DestroyIcon(g_privIcons[slot].icon); g_privIcons[slot].icon = nullptr; g_privIcons[slot].used = false; ++g_privDels; }
+                } else if (wire.message == 4 /*NIM_SETVERSION*/) {
+                    if (slot >= 0 && n.version <= 4) g_privIcons[slot].version = n.version;
                 } else if (wire.message == 0 || wire.message == 1) {
                     if (slot < 0) slot = freeSlot;
                     if (slot >= 0) {
@@ -2342,6 +2474,10 @@ static LRESULT CALLBACK Wrp81TraySubclass(HWND h, UINT m, WPARAM w, LPARAM l,
                         pi.used = true; pi.owner32 = n.hwnd32; pi.id = n.id;
                         pi.callback = n.callback;
                         if (wire.message == 0) ++g_privAdds;
+                        if ((n.flags & NIF_ICON) && n.icon32) {
+                            HICON c = CopyIcon(reinterpret_cast<HICON>(static_cast<LONG_PTR>(static_cast<LONG>(n.icon32))));
+                            if (c) { if (pi.icon) DestroyIcon(pi.icon); pi.icon = c; }
+                        }
                         if (n.flags & NIF_TIP) {
                             std::wcsncpy(pi.tip, n.tip, 127); pi.tip[127] = 0;
                         }
@@ -2358,6 +2494,7 @@ static LRESULT CALLBACK Wrp81TraySubclass(HWND h, UINT m, WPARAM w, LPARAM l,
                     (unsigned long)n.callback, count, g_privAdds.load(),
                     g_privDels.load());
                 Wrp81LogMessage(line);
+                Wrp81PrivLayout();
             }
         } catch (...) {
             Wrp81LogMessage("wrp81: tray-registry exception swallowed\r\n");
