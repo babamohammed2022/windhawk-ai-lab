@@ -554,7 +554,16 @@ def ensure_windhawk_installed() -> dict:
     engine_inis = glob.glob(os.path.join(WINDHAWK_DIR, "**", "engine.ini"), recursive=True)
     clangs = glob.glob(os.path.join(WINDHAWK_DIR, "**", "clang++.exe"), recursive=True)
     if not engine_inis or not clangs:
-        raise RuntimeError("Windhawk Portable install incomplete: engine.ini or clang++.exe missing")
+        root_entries = []
+        for root, dirs, files in os.walk(WINDHAWK_DIR):
+            rel = os.path.relpath(root, WINDHAWK_DIR)
+            root_entries.append(f"{rel}: dirs={dirs[:12]} files={files[:12]}")
+            if len(root_entries) >= 30:
+                break
+        raise RuntimeError(
+            "Windhawk Portable install incomplete: engine.ini or clang++.exe missing; "
+            f"engine_inis={engine_inis[:10]} clangs={clangs[:10]} "
+            f"root_entries={root_entries}")
 
     engine_ini = engine_inis[0]
     engine_dir = os.path.dirname(engine_ini)

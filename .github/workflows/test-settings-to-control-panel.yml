@@ -36,6 +36,7 @@ jobs:
         shell: pwsh
         env:
           WINDHAWK_SCENARIO: mods/scenarios/settings-to-control-panel.json
+          WINDHAWK_VERSION: 1.7.3
         run: |
           New-Item -ItemType Directory -Force -Path 'results/latest' | Out-Null
           python ci/run_windhawk_lab.py 2>&1 | Tee-Object -FilePath 'results/latest/runner-console.log'
