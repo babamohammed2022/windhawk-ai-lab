@@ -1,0 +1,21 @@
+20158 [#32770] 'Confirm Experimental Explorer 8.1 (Alpha 2, Non-Final)'
+2024e [Button] 'Yes'
+3022c [Button] 'No'
+20248 [Static] ''
+2024a [Static] 'Experimental Windows 8.1 Explorer (Alpha 2, non-final)
+
+This controller changes the Explorer shell only for your current signed-in session. It never modifies %WINDIR%, HKLM, or Winlogon\Shell.
+
+This build is experimental and non-final: taskbar buttons'
+30232 [Wrp81ExplorerAlpha2ControllerWindow] 'Explorer8.1 Controller Alpha 3 - Experimental Shell Alpha 2 (Non-Final)'
+20260 [Static] 'EXPERIMENTAL — Explorer8.1 Alpha 2 shell (non-final), controller Alpha 3. Per-session shell only.
+Never modifies %WINDIR%, HKLM, or Winlogon\Shell. Keep this window open while active; Restore Native Explorer is always one click away.'
+3025a [Static] 'Manifest: D:\a\_temp\e81-current\manifest-custom.txt   |   Cache: D:\a\_temp\e81-current\cache   |   Log: D:\a\_temp\e81-current\controller.log'
+3023a [Static] 'Verification/hash: cache OK - 6/6 items verified (exact size + SHA-256)'
+3020e [msctls_progress32] ''
+30244 [Button] '1. Prepare Files'
+20224 [Button] '2. Use Experimental Explorer 8.1'
+20226 [Button] '3. Restore Native Explorer'
+20228 [Static] 'Live log:'
+3022a [Edit] ''
+

@@ -1,0 +1,1 @@
+desktop-fallback-verdict=PASS visible=1 real-icon-count=21 probe=arena-fallback-probe-50829273925.txt shell-tray-count=1
