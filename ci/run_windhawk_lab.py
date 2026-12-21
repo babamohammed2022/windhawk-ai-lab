@@ -27,6 +27,7 @@ RESULTS_DIR = os.path.join(REPO_ROOT, "results", "latest")
 WINDHAWK_DIR = r"C:\Windhawk"
 WINDHAWK_VERSION = os.environ.get("WINDHAWK_VERSION", "2.0.0-alpha.8").strip()
 WINDHAWK_INSTALLER_CACHE = r"C:\WindhawkCache\windhawk_setup_offline.exe"
+SCENARIO_ACTION_ERRORS: list[str] = []
 
 
 def log(msg: str) -> None:
@@ -1415,6 +1416,42 @@ def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_t
             mouse_click(24, screen_h - 18, right=False)
         elif kind == "right_click_taskbar_empty":
             mouse_click(int(screen_w * 0.72), screen_h - 18, right=True)
+        elif kind == "right_click_desktop":
+            x = int(step.get("x", screen_w // 2))
+            y = int(step.get("y", screen_h // 2))
+            mouse_click(x, y, right=True)
+            time.sleep(float(step.get("waitSeconds", 0.8)))
+        elif kind == "invoke_context_menu_item":
+            # Invoke the real shell verb via UI Automation, not a fixed menu coordinate.
+            item = str(step.get("name", ""))
+            escaped = item.replace("'", "''")
+            ps = ("Add-Type -AssemblyName UIAutomationClient; "
+                  "Add-Type -AssemblyName UIAutomationTypes; "
+                  "$n='" + escaped + "'; "
+                  "$c=New-Object System.Windows.Automation.PropertyCondition("
+                  "[System.Windows.Automation.AutomationElement]::NameProperty,$n); "
+                  "$all=[System.Windows.Automation.AutomationElement]::RootElement.FindAll("
+                  "[System.Windows.Automation.TreeScope]::Descendants,$c); $ok=$false; "
+                  "foreach($e in $all){ if($e.Current.ControlType -eq "
+                  "[System.Windows.Automation.ControlType]::MenuItem){ "
+                  "try{$e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); "
+                  "$ok=$true; break}catch{} } }; "
+                  "if($ok){'UIA_INVOKED='+$n; exit 0}else{'UIA_NOT_FOUND='+$n; exit 2}")
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                               capture_output=True, text=True, timeout=15)
+            log(f"UIA context-menu invoke '{item}': rc={r.returncode} "
+                f"stdout={r.stdout.strip()} stderr={r.stderr.strip()[:300]}")
+            if r.returncode != 0:
+                SCENARIO_ACTION_ERRORS.append(f"Desktop context-menu item not invoked: {item}")
+                continue
+            time.sleep(float(step.get("waitSeconds", 3)))
+            wins = enum_all_windows()
+            log(f"Windows after desktop verb '{item}': " +
+                json.dumps(wins, ensure_ascii=True)[:6000])
+            safe_name = re.sub(r"[^a-z0-9]+", "-", item.lower()).strip("-")
+            snap = os.path.join(RESULTS_DIR, f"context-after-{safe_name}.json")
+            with open(snap, "w", encoding="utf-8") as fh:
+                json.dump(wins, fh, indent=2, ensure_ascii=False)
         elif kind == "move":
             rx = step.get("x", 100)
             ry = step.get("y", 100)
@@ -1462,7 +1499,7 @@ def run_actions(actions: list[dict], screen_w: int, screen_h: int, screenshots_t
         elif kind == "key_combo":
             keys = str(step.get("keys", "")).lower().split("+")
             vk_map = {"win": 0x5B, "ctrl": 0x11, "alt": 0x12, "shift": 0x10,
-                      "esc": 0x1B, "c": 0x43}
+                      "esc": 0x1B, "c": 0x43, "f4": 0x73}
             for key in keys:
                 if key.strip() not in vk_map:
                     log(f"Unknown key in combo: {key}")
@@ -1593,7 +1630,8 @@ def main() -> int:
         if os.path.isfile(old):
             os.remove(old)
 
-    scenario_path = os.path.join(REPO_ROOT, "mods", "scenario.json")
+    configured_scenario = os.environ.get("WINDHAWK_SCENARIO", "mods/scenario.json")
+    scenario_path = os.path.join(REPO_ROOT, configured_scenario)
     with open(scenario_path, "r", encoding="utf-8") as f:
         scenario = json.load(f)
 
@@ -1840,8 +1878,35 @@ def main() -> int:
     with open(os.path.join(RESULTS_DIR, "input-hooks.json"), "w", encoding="utf-8") as f:
         json.dump(hooks, f, indent=2)
 
+    SCENARIO_ACTION_ERRORS.clear()
     assertions = run_scenario(scenario.get("actions", []), screen_w, screen_h, screenshots,
                               hooks)
+    for action_error in SCENARIO_ACTION_ERRORS:
+        assertions.append({
+            "step": len(assertions),
+            "name": "scenario-action-error",
+            "expect": "desktop context-menu action completes",
+            "found": action_error,
+            "ok": False,
+            "skipped": False,
+        })
+    if scenario.get("expectedModLog"):
+        post_action_mod_log = read_engine_log_lines(wh)
+        with open(os.path.join(RESULTS_DIR, "mod-log-after-scenario.txt"),
+                  "w", encoding="utf-8") as f:
+            f.write("\n".join(post_action_mod_log) + "\n")
+        combined_mod_log = "\n".join(post_action_mod_log)
+        for expected in scenario["expectedModLog"]:
+            ok = expected in combined_mod_log
+            assertions.append({
+                "step": len(assertions),
+                "name": "mod-log:" + expected,
+                "expect": "mod log contains exact redirect marker",
+                "found": ok,
+                "ok": ok,
+                "skipped": False,
+            })
+            log(f"ASSERT mod-log '{expected}': {'PASS' if ok else 'FAIL'}")
 
     mod_windows = enum_mod_windows()
     diag = {

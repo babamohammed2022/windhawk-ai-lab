@@ -1,0 +1,34 @@
+{
+  "modFile": "mods/settings-to-control-panel.wh.cpp",
+  "restartExplorerOnLoad": false,
+  "warmupSeconds": 20,
+  "openTestWindows": false,
+  "settings": {
+    "EnableRedirects": "1",
+    "RedirectSystemTray": "0",
+    "ContextMenuRedirect": "1",
+    "UIOnlyRedirects": "0",
+    "FallbackMode": "2",
+    "Win11CompatibilityMode": "0",
+    "MaxLaunchesPerUri": "3",
+    "ComActivationRedirect": "0",
+    "LegacyNameMappingFix": "1",
+    "RedirectDisplayPages": "1"
+  },
+  "expectedModLog": [
+    "[CONTEXT-MENU] ms-settings:display",
+    "[CONTEXT-MENU] ms-settings:personalization"
+  ],
+  "actions": [
+    { "type": "screenshot", "name": "01-desktop-before-context-menu.png" },
+    { "type": "right_click_desktop", "x": 500, "y": 260 },
+    { "type": "screenshot", "name": "02-desktop-context-menu.png" },
+    { "type": "invoke_context_menu_item", "name": "Display settings", "waitSeconds": 4 },
+    { "type": "screenshot", "name": "03-display-redirect-result.png" },
+    { "type": "key_combo", "keys": "alt+f4" },
+    { "type": "wait", "ms": 1000 },
+    { "type": "right_click_desktop", "x": 500, "y": 260 },
+    { "type": "invoke_context_menu_item", "name": "Personalize", "waitSeconds": 4 },
+    { "type": "screenshot", "name": "04-personalize-redirect-result.png" }
+  ]
+}

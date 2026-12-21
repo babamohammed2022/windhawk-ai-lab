@@ -1,0 +1,68 @@
+name: Test Settings to Control Panel desktop redirects
+
+on:
+  push:
+    branches: [main, arena/ce8adf70-windhawk-ai-lab]
+    paths:
+      - 'mods/settings-to-control-panel.wh.cpp'
+      - 'mods/scenarios/settings-to-control-panel.json'
+      - 'ci/run_windhawk_lab.py'
+      - '.github/workflows/test-settings-to-control-panel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: settings-redirect-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-settings-redirect:
+    name: Compile, inject, and exercise desktop redirects (Windows 2025)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+
+      - name: Cache Windhawk offline installer
+        uses: actions/cache@v4
+        with:
+          path: C:\WindhawkCache
+          key: windhawk-offline-installer-v1
+
+      - name: Compile, inject, and test desktop context-menu redirects
+        shell: pwsh
+        env:
+          WINDHAWK_SCENARIO: mods/scenarios/settings-to-control-panel.json
+        run: python ci/run_windhawk_lab.py
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: settings-to-control-panel-windows-2025
+          path: results/latest/*
+          retention-days: 14
+
+      - name: Publish evidence to dedicated branch
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'settings-redirect-results'
+          New-Item -ItemType Directory -Force -Path $work | Out-Null
+          if (Test-Path 'results/latest') {
+            Copy-Item 'results/latest/*' $work -Recurse -Force -ErrorAction SilentlyContinue
+          }
+          Push-Location $work
+          git init -b pub
+          git config user.name 'settings-redirect-ci[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'Settings redirect test results for ${{ github.sha }}'
+          $remote = "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git"
+          git push --force $remote 'pub:ci-results-settings-redirect'
+          Pop-Location
