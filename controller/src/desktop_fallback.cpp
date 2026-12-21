@@ -345,7 +345,8 @@ bool createWallpaperWindow(HINSTANCE instance) noexcept
     }
     g_state.window = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-        kWindowClass, L"Explorer-independent desktop wallpaper", WS_POPUP,
+        kWindowClass, L"Explorer-independent desktop wallpaper",
+        WS_POPUP | WS_CLIPCHILDREN,
         0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (g_state.window == nullptr) return false;
 
@@ -414,6 +415,9 @@ void placeAndShowWallpaper() noexcept
                 SetWindowPos(g_state.iconView, nullptr, 0, 0,
                     client.right, client.bottom,
                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+                ListView_Arrange(g_state.iconView, LVA_DEFAULT);
+                InvalidateRect(g_state.iconView, nullptr, TRUE);
+                UpdateWindow(g_state.iconView);
             }
             g_state.visible = true;
             InvalidateRect(hwnd, nullptr, FALSE);
@@ -436,6 +440,9 @@ void placeAndShowWallpaper() noexcept
     if (g_state.iconView != nullptr) {
         SetWindowPos(g_state.iconView, nullptr, 0, 0, width, height,
             SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        ListView_Arrange(g_state.iconView, LVA_DEFAULT);
+        InvalidateRect(g_state.iconView, nullptr, TRUE);
+        UpdateWindow(g_state.iconView);
     }
     g_state.visible = true;
     InvalidateRect(hwnd, nullptr, FALSE);
