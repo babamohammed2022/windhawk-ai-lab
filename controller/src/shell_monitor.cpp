@@ -206,7 +206,7 @@ void ShellMonitor::run(uint32_t pid, std::wstring imagePath,
                 const std::wstring message =
                     L"SHELL_DESKTOP_EMPTY pid=" + std::to_wstring(pid) +
                     L" " + detail +
-                    L" recovery=show real Desktop folder items without adding a taskbar";
+                    L" recovery=show shell Desktop namespace items without adding a taskbar";
                 logger_.warn(message);
                 setStatus(message);
                 desktopEmptyReported = true;

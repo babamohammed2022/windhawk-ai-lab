@@ -438,7 +438,6 @@ struct FakeProcess {
 class FakeShellSystem final : public ShellSystem {
 public:
     std::map<uint32_t, FakeProcess> processes;
-    std::map<uint32_t, bool> taskbarVisibility;
     uint32_t shellPid = 0;
     uint32_t nextPid = 1000;
     bool gracefulExitWorks = false;
@@ -556,27 +555,6 @@ public:
         pid = nextPid++;
         processes[pid] = FakeProcess{imagePath, true};
         launchedImages.push_back(imagePath);
-        return true;
-    }
-
-    bool waitForOwnedTaskbar(uint32_t pid, uint32_t,
-                             std::wstring& error) override
-    {
-        const auto it = processes.find(pid);
-        if (it != processes.end() && it->second.alive) return true;
-        error = L"fake: no taskbar";
-        return false;
-    }
-
-    bool setTaskbarVisibleForProcess(uint32_t pid, bool visible,
-                                     std::wstring& error) override
-    {
-        const auto it = processes.find(pid);
-        if (it == processes.end() || !it->second.alive) {
-            error = L"fake: process has no taskbar";
-            return false;
-        }
-        taskbarVisibility[pid] = visible;
         return true;
     }
 
@@ -834,27 +812,6 @@ void testShellFallbackAndRollback()
               "Restore is a no-op when native Explorer already owns shell");
     }
 
-    {
-        FakeShellSystem system;
-        system.addExisting(nativePath);
-        system.addExisting(experimentalPath);
-        system.addProcess(500, nativePath);
-        system.shellPid = 500;
-        system.readiness.desktopIcons = true;
-        ShellSwitcher switcher(system, logger, nativePath, experimentalPath);
-        uint32_t experimentalPid = 0;
-        const bool started = switcher.switchToHybrid(&experimentalPid);
-        check(started && experimentalPid != 0 &&
-                  system.isProcessAliveWithImage(500, nativePath) &&
-                  system.taskbarVisibility[500] == false,
-              "hybrid keeps native Explorer desktop alive and hides its taskbar");
-        check(system.terminated.empty() && system.shellPid == 500,
-              "hybrid launch does not terminate or replace native shell owner");
-        const bool restored = switcher.restoreHybrid(experimentalPid);
-        check(restored && system.taskbarVisibility[500] == true &&
-                  !system.isProcessAliveWithImage(experimentalPid, experimentalPath),
-              "hybrid restore stops Explorer81 and restores native taskbar");
-    }
 }
 
 void testRetryBackedLogger()
