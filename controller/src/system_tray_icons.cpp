@@ -479,9 +479,10 @@ HICON makeIcon(UINT id, const State& state) noexcept
     return icon;
 }
 
-std::wstring networkTip(bool connected)
+std::wstring networkTip(const State& state)
 {
-    return connected ? L"Network connected" : L"Network disconnected";
+    if (!state.networkAvailable) return L"Network status unavailable";
+    return state.network ? L"Network connected" : L"Network disconnected";
 }
 
 bool queryNetwork(bool& available, bool& wireless)
@@ -541,8 +542,9 @@ bool queryVolume(float& volume, bool& muted)
     return true;
 }
 
-std::wstring volumeTip(float volume, bool muted)
+std::wstring volumeTip(float volume, bool muted, bool available)
 {
+    if (!available) return L"Volume status unavailable";
     if (muted) return L"Volume muted";
     return L"Volume " + std::to_wstring(static_cast<unsigned>(volume * 100.0f + 0.5f)) + L"%";
 }
@@ -642,18 +644,13 @@ void refresh(State& state)
         state.batteryPercent = power.BatteryLifePercent <= 100 ? power.BatteryLifePercent : 0;
         state.charging = power.ACLineStatus == 1 || (power.BatteryFlag & 8) != 0;
     }
-    if (state.networkAvailable)
-        publish(state, state.indicators[0], networkTip(state.network));
-    else
-        deleteIndicator(state, state.indicators[0]);
-    if (state.volumeAvailable)
-        publish(state, state.indicators[1], volumeTip(state.volume, state.muted));
-    else
-        deleteIndicator(state, state.indicators[1]);
-    if (state.batteryPresent)
-        publish(state, state.indicators[2], batteryTip(state));
-    else
-        deleteIndicator(state, state.indicators[2]);
+    // Keep the three familiar status glyphs present even on machines where a
+    // sensor/endpoint is unavailable; the tooltip communicates that condition.
+    // In particular, desktop/VM Windows installs commonly have no battery.
+    publish(state, state.indicators[0], networkTip(state));
+    publish(state, state.indicators[1],
+            volumeTip(state.volume, state.muted, state.volumeAvailable));
+    publish(state, state.indicators[2], batteryTip(state));
 }
 
 void launchCommand(const wchar_t* file, const wchar_t* args = nullptr)
