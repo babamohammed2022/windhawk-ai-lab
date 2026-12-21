@@ -39,12 +39,15 @@ const GUID kWicPixelFormat32bppBGR = {
 
 struct DesktopIconItem {
     PIDLIST_ABSOLUTE pidl = nullptr;
+    HICON icon = nullptr;
+    std::wstring label;
+    RECT bounds{};
+    int iconX = 0;
+    int iconY = 0;
 };
 
 struct WallpaperState {
     HWND window = nullptr;
-    HWND iconView = nullptr;
-    HIMAGELIST iconImages = nullptr;
     std::vector<DesktopIconItem> icons;
     HBITMAP bitmap = nullptr;
     UINT bitmapWidth = 0;
@@ -145,6 +148,8 @@ bool loadCurrentWallpaper() noexcept
     return true;
 }
 
+void drawDesktopIcons(HDC dc) noexcept;
+
 void paintWallpaperToDc(HDC target, const RECT& client) noexcept
 {
     if (target == nullptr) return;
@@ -182,25 +187,21 @@ void paintWallpaper(HWND hwnd) noexcept
     RECT client = {};
     GetClientRect(hwnd, &client);
     paintWallpaperToDc(target, client);
+    drawDesktopIcons(target);
     EndPaint(hwnd, &paint);
 }
 
 void clearDesktopIcons() noexcept
 {
-    if (g_state.iconView != nullptr && IsWindow(g_state.iconView)) {
-        ListView_DeleteAllItems(g_state.iconView);
-    }
     for (auto& icon : g_state.icons) {
         if (icon.pidl) CoTaskMemFree(icon.pidl);
+        if (icon.icon) DestroyIcon(icon.icon);
     }
     g_state.icons.clear();
-    if (g_state.iconImages != nullptr) ImageList_RemoveAll(g_state.iconImages);
 }
 
 void populateDesktopIcons() noexcept
 {
-    if (g_state.iconView == nullptr || !IsWindow(g_state.iconView) ||
-        g_state.iconImages == nullptr) return;
     IShellFolder* desktop = nullptr;
     IEnumIDList* enumeration = nullptr;
     try {
@@ -217,7 +218,7 @@ void populateDesktopIcons() noexcept
                 CoTaskMemFree(child);
                 child = nullptr;
                 if (!absolute) continue;
-                SHFILEINFOW info = {};
+                SHFILEINFOW info{};
                 const DWORD_PTR got = SHGetFileInfoW(
                     reinterpret_cast<LPCWSTR>(absolute), 0, &info, sizeof(info),
                     SHGFI_PIDL | SHGFI_ICON | SHGFI_DISPLAYNAME | SHGFI_LARGEICON);
@@ -225,33 +226,70 @@ void populateDesktopIcons() noexcept
                     CoTaskMemFree(absolute);
                     continue;
                 }
-                const int image = ImageList_AddIcon(g_state.iconImages, info.hIcon);
-                DestroyIcon(info.hIcon);
-                if (image < 0) {
+                try {
+                    DesktopIconItem item;
+                    item.pidl = absolute;
+                    item.icon = info.hIcon;
+                    item.label = info.szDisplayName;
+                    g_state.icons.push_back(std::move(item));
+                } catch (...) {
                     CoTaskMemFree(absolute);
-                    continue;
-                }
-                const LPARAM itemIndex = static_cast<LPARAM>(g_state.icons.size());
-                g_state.icons.push_back({absolute});
-                LVITEMW item = {};
-                item.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
-                item.iItem = ListView_GetItemCount(g_state.iconView);
-                item.pszText = info.szDisplayName;
-                item.iImage = image;
-                item.lParam = itemIndex;
-                if (ListView_InsertItem(g_state.iconView, &item) < 0) {
-                    CoTaskMemFree(g_state.icons.back().pidl);
-                    g_state.icons.pop_back();
+                    DestroyIcon(info.hIcon);
+                    throw;
                 }
             }
             if (child) CoTaskMemFree(child);
-            ListView_Arrange(g_state.iconView, LVA_DEFAULT);
         }
     } catch (...) {
         clearDesktopIcons();
     }
     if (enumeration) enumeration->Release();
     if (desktop) desktop->Release();
+}
+
+void layoutDesktopIcons(int width, int height) noexcept
+{
+    const int iconWidth = std::max(24, GetSystemMetrics(SM_CXICON));
+    const int iconHeight = std::max(24, GetSystemMetrics(SM_CYICON));
+    const int cellWidth = std::max(88, iconWidth + 40);
+    const int cellHeight = iconHeight + 58;
+    const int rows = std::max(1, (height - 16) / cellHeight);
+    for (size_t i = 0; i < g_state.icons.size(); ++i) {
+        const int column = static_cast<int>(i / static_cast<size_t>(rows));
+        const int row = static_cast<int>(i % static_cast<size_t>(rows));
+        const int left = 8 + column * cellWidth;
+        const int top = 8 + row * cellHeight;
+        DesktopIconItem& item = g_state.icons[i];
+        item.iconX = left + (cellWidth - iconWidth) / 2;
+        item.iconY = top;
+        item.bounds = {left, top, left + cellWidth, top + cellHeight};
+    }
+    (void)width;
+}
+
+void drawDesktopIcons(HDC dc) noexcept
+{
+    if (!dc) return;
+    const int iconWidth = std::max(24, GetSystemMetrics(SM_CXICON));
+    const int iconHeight = std::max(24, GetSystemMetrics(SM_CYICON));
+    const int oldMode = SetBkMode(dc, TRANSPARENT);
+    for (const auto& item : g_state.icons) {
+        if (item.icon)
+            DrawIconEx(dc, item.iconX, item.iconY, item.icon, iconWidth,
+                       iconHeight, 0, nullptr, DI_NORMAL);
+        RECT text = item.bounds;
+        text.top = item.iconY + iconHeight + 2;
+        text.bottom = item.bounds.bottom;
+        SetTextColor(dc, RGB(0, 0, 0));
+        RECT shadow = text;
+        OffsetRect(&shadow, 1, 1);
+        DrawTextW(dc, item.label.c_str(), -1, &shadow,
+            DT_CENTER | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
+        SetTextColor(dc, RGB(255, 255, 255));
+        DrawTextW(dc, item.label.c_str(), -1, &text,
+            DT_CENTER | DT_WORDBREAK | DT_END_ELLIPSIS | DT_NOPREFIX);
+    }
+    SetBkMode(dc, oldMode);
 }
 
 void placeAndShowWallpaper(HWND zOrderAnchor = nullptr) noexcept;
@@ -269,54 +307,34 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
         RECT client = {};
         GetClientRect(hwnd, &client);
         paintWallpaperToDc(reinterpret_cast<HDC>(wParam), client);
+        drawDesktopIcons(reinterpret_cast<HDC>(wParam));
         return 0;
     }
     case WM_NCHITTEST: {
-        if (g_state.iconView != nullptr && IsWindow(g_state.iconView)) {
-            LVHITTESTINFO hit = {};
-            hit.pt.x = GET_X_LPARAM(lParam);
-            hit.pt.y = GET_Y_LPARAM(lParam);
-            ScreenToClient(g_state.iconView, &hit.pt);
-            const int index = ListView_HitTest(g_state.iconView, &hit);
-            if (index >= 0 &&
-                (hit.flags & (LVHT_ONITEMICON | LVHT_ONITEMLABEL)) != 0) {
-                return HTCLIENT;
-            }
+        POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        ScreenToClient(hwnd, &point);
+        for (const auto& item : g_state.icons) {
+            if (PtInRect(&item.bounds, point)) return HTCLIENT;
         }
         return HTTRANSPARENT;
     }
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
-    case WM_NOTIFY:
-        if (g_state.iconView != nullptr && lParam != 0) {
-            const auto* header = reinterpret_cast<const NMHDR*>(lParam);
-            if (header->hwndFrom == g_state.iconView &&
-                header->code == NM_DBLCLK) {
-                const auto* activation = reinterpret_cast<const NMITEMACTIVATE*>(lParam);
-                if (activation->iItem >= 0) {
-                    LVITEMW item = {};
-                    item.mask = LVIF_PARAM;
-                    item.iItem = activation->iItem;
-                    if (ListView_GetItem(g_state.iconView, &item) &&
-                        item.lParam >= 0 &&
-                        static_cast<size_t>(item.lParam) < g_state.icons.size()) {
-                        const PIDLIST_ABSOLUTE pidl =
-                            g_state.icons[static_cast<size_t>(item.lParam)].pidl;
-                        if (pidl) {
-                            SHELLEXECUTEINFOW execute{};
-                            execute.cbSize = sizeof(execute);
-                            execute.fMask = SEE_MASK_IDLIST | SEE_MASK_FLAG_NO_UI;
-                            execute.lpVerb = L"open";
-                            execute.lpIDList = pidl;
-                            execute.nShow = SW_SHOWNORMAL;
-                            ShellExecuteExW(&execute);
-                        }
-                    }
-                }
-                return 0;
-            }
+    case WM_LBUTTONDBLCLK: {
+        POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        for (const auto& item : g_state.icons) {
+            if (!PtInRect(&item.bounds, point) || !item.pidl) continue;
+            SHELLEXECUTEINFOW execute{};
+            execute.cbSize = sizeof(execute);
+            execute.fMask = SEE_MASK_IDLIST | SEE_MASK_FLAG_NO_UI;
+            execute.lpVerb = L"open";
+            execute.lpIDList = item.pidl;
+            execute.nShow = SW_SHOWNORMAL;
+            ShellExecuteExW(&execute);
+            break;
         }
-        return DefWindowProcW(hwnd, message, wParam, lParam);
+        return 0;
+    }
     case WM_SETTINGCHANGE:
         if (wParam == SPI_SETDESKWALLPAPER ||
             (lParam != 0 && _wcsicmp(reinterpret_cast<const wchar_t*>(lParam),
@@ -325,7 +343,7 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
         }
         return 0;
     case WM_DISPLAYCHANGE:
-        if (g_state.visible) placeAndShowWallpaper();
+        if (g_state.visible) placeAndShowWallpaper(GetForegroundWindow());
         return 0;
     case WM_CLOSE:
         ShowWindow(hwnd, SW_HIDE);
@@ -334,11 +352,6 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
     case WM_DESTROY:
         clearDesktopIcons();
         g_state.window = nullptr;
-        g_state.iconView = nullptr;
-        if (g_state.iconImages != nullptr) {
-            ImageList_Destroy(g_state.iconImages);
-            g_state.iconImages = nullptr;
-        }
         g_state.visible = false;
         return 0;
     default:
@@ -352,6 +365,7 @@ bool createWallpaperWindow(HINSTANCE instance) noexcept
     cls.cbSize = sizeof(cls);
     cls.lpfnWndProc = wallpaperProc;
     cls.hInstance = instance;
+    cls.style = CS_DBLCLKS;
     cls.lpszClassName = kWindowClass;
     if (RegisterClassExW(&cls) == 0 && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         return false;
@@ -363,42 +377,9 @@ bool createWallpaperWindow(HINSTANCE instance) noexcept
         0, 0, 1, 1, nullptr, nullptr, instance, nullptr);
     if (g_state.window == nullptr) return false;
 
-    INITCOMMONCONTROLSEX controls = {};
-    controls.dwSize = sizeof(controls);
-    controls.dwICC = ICC_LISTVIEW_CLASSES;
-    if (!InitCommonControlsEx(&controls)) {
-        DestroyWindow(g_state.window);
-        g_state.window = nullptr;
-        return false;
-    }
-    g_state.iconView = CreateWindowExW(0, WC_LISTVIEWW, nullptr,
-        WS_CHILD | WS_VISIBLE | LVS_ICON | LVS_AUTOARRANGE |
-        LVS_SINGLESEL | LVS_SHOWSELALWAYS,
-        0, 0, 1, 1, g_state.window, nullptr, instance, nullptr);
-    if (g_state.iconView == nullptr) {
-        DestroyWindow(g_state.window);
-        g_state.window = nullptr;
-        return false;
-    }
-    const int iconWidth = std::max(24, GetSystemMetrics(SM_CXICON));
-    const int iconHeight = std::max(24, GetSystemMetrics(SM_CYICON));
-    g_state.iconImages = ImageList_Create(iconWidth, iconHeight,
-        ILC_COLOR32 | ILC_MASK, 16, 16);
-    if (g_state.iconImages == nullptr) {
-        DestroyWindow(g_state.window);
-        g_state.window = nullptr;
-        g_state.iconView = nullptr;
-        return false;
-    }
-    ListView_SetImageList(g_state.iconView, g_state.iconImages, LVSIL_NORMAL);
-    ListView_SetBkColor(g_state.iconView, CLR_NONE);
-    ListView_SetTextBkColor(g_state.iconView, CLR_NONE);
-    ListView_SetTextColor(g_state.iconView, RGB(255, 255, 255));
-    ListView_SetExtendedListViewStyle(g_state.iconView,
-        LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP |
-        LVS_EX_TRANSPARENTBKGND | LVS_EX_TRANSPARENTSHADOWTEXT);
-    ListView_SetIconSpacing(g_state.iconView, iconWidth + 44, iconHeight + 58);
-
+    // Icons are painted directly into the wallpaper surface with GDI. Avoid a
+    // child SysListView32: its transparent-background mode produces opaque
+    // black tiles on some DWM/composited desktops.
     // Do not decode an image during controller startup. WIC loading runs on
     // this dedicated thread after the required icon list has been created.
     g_state.initSucceeded = true;
@@ -438,14 +419,7 @@ void placeAndShowWallpaper(HWND zOrderAnchor) noexcept
             if (!SetWindowPos(hwnd, zOrderAnchor, origin.x, origin.y,
                     client.right, client.bottom,
                     SWP_NOACTIVATE | SWP_SHOWWINDOW)) return;
-            if (g_state.iconView != nullptr) {
-                SetWindowPos(g_state.iconView, nullptr, 0, 0,
-                    client.right, client.bottom,
-                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-                ListView_Arrange(g_state.iconView, LVA_DEFAULT);
-                InvalidateRect(g_state.iconView, nullptr, TRUE);
-                UpdateWindow(g_state.iconView);
-            }
+            layoutDesktopIcons(client.right, client.bottom);
             g_state.visible = true;
             InvalidateRect(hwnd, nullptr, FALSE);
             UpdateWindow(hwnd);
@@ -464,13 +438,7 @@ void placeAndShowWallpaper(HWND zOrderAnchor) noexcept
 
     if (!SetWindowPos(hwnd, HWND_BOTTOM, x, y, width, height,
             SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED)) return;
-    if (g_state.iconView != nullptr) {
-        SetWindowPos(g_state.iconView, nullptr, 0, 0, width, height,
-            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-        ListView_Arrange(g_state.iconView, LVA_DEFAULT);
-        InvalidateRect(g_state.iconView, nullptr, TRUE);
-        UpdateWindow(g_state.iconView);
-    }
+    layoutDesktopIcons(width, height);
     g_state.visible = true;
     InvalidateRect(hwnd, nullptr, FALSE);
     UpdateWindow(hwnd);
@@ -614,12 +582,7 @@ DWORD DesktopFallback::run() noexcept
 
     if (g_state.window != nullptr) DestroyWindow(g_state.window);
     g_state.window = nullptr;
-    g_state.iconView = nullptr;
-    g_state.icons.clear();
-    if (g_state.iconImages != nullptr) {
-        ImageList_Destroy(g_state.iconImages);
-        g_state.iconImages = nullptr;
-    }
+    clearDesktopIcons();
     releaseBitmap();
     UnregisterClassW(kWindowClass, GetModuleHandleW(nullptr));
     CoUninitialize();
