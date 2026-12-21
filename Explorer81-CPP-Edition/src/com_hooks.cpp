@@ -2285,6 +2285,97 @@ extern "C" BOOL WINAPI Wrp81InstallSehGuard() noexcept {
 }
 #endif  // WRP81_SEH_GUARD
 
+#ifdef WRP81_TRAY_REGISTRY
+// Observational private-icon registry (model adapted from the author's own
+// PrivateIcon/ProcessTrayCopy). Read-only: native processing always continues.
+#include <commctrl.h>
+#pragma pack(push, 4)
+struct Wrp81TrayWireIcon {
+    DWORD cbSize, hwnd32, id, flags, callback, icon32;
+    WCHAR tip[128];
+    DWORD state, stateMask;
+    WCHAR info[256];
+    DWORD version;
+    WCHAR title[64];
+    DWORD infoFlags;
+    GUID guid;
+    DWORD balloonIcon;
+};
+struct Wrp81TrayWireData { DWORD magic, message; Wrp81TrayWireIcon icon; };
+#pragma pack(pop)
+struct Wrp81PrivateIcon {
+    DWORD owner32, id, callback, version;
+    wchar_t tip[128];
+    bool used;
+};
+static Wrp81PrivateIcon g_privIcons[128];
+static std::atomic<int> g_privAdds{0}, g_privDels{0};
+static HWND g_trayHooked = nullptr;
+
+static LRESULT CALLBACK Wrp81TraySubclass(HWND h, UINT m, WPARAM w, LPARAM l,
+    UINT_PTR id, DWORD_PTR) {
+    if (m == WM_COPYDATA && l != 0) {
+        try {
+            const COPYDATASTRUCT* d = reinterpret_cast<const COPYDATASTRUCT*>(l);
+            if (d->dwData == 1 && d->lpData != nullptr &&
+                d->cbData >= offsetof(Wrp81TrayWireData, icon) + 24) {
+                Wrp81TrayWireData wire;
+                std::memset(&wire, 0, sizeof(wire));
+                std::memcpy(&wire, d->lpData,
+                    d->cbData < sizeof(wire) ? d->cbData : sizeof(wire));
+                const Wrp81TrayWireIcon& n = wire.icon;
+                int slot = -1, freeSlot = -1;
+                for (int i = 0; i < 128; ++i) {
+                    if (g_privIcons[i].used && g_privIcons[i].owner32 == n.hwnd32 &&
+                        g_privIcons[i].id == n.id) { slot = i; break; }
+                    if (!g_privIcons[i].used && freeSlot < 0) freeSlot = i;
+                }
+                if (wire.message == 2 /*NIM_DELETE*/) {
+                    if (slot >= 0) { g_privIcons[slot].used = false; ++g_privDels; }
+                } else if (wire.message == 0 || wire.message == 1) {
+                    if (slot < 0) slot = freeSlot;
+                    if (slot >= 0) {
+                        Wrp81PrivateIcon& pi = g_privIcons[slot];
+                        pi.used = true; pi.owner32 = n.hwnd32; pi.id = n.id;
+                        pi.callback = n.callback;
+                        if (wire.message == 0) ++g_privAdds;
+                        if (n.flags & NIF_TIP) {
+                            std::wcsncpy(pi.tip, n.tip, 127); pi.tip[127] = 0;
+                        }
+                    }
+                }
+                int count = 0;
+                for (int i = 0; i < 128; ++i) if (g_privIcons[i].used) ++count;
+                char line[256];
+                std::snprintf(line, sizeof(line),
+                    "wrp81: tray-registry msg=%lu owner=0x%08lX id=%lu flags=0x%lX "
+                    "callback=0x%lX icons=%d adds=%d dels=%d\r\n",
+                    (unsigned long)wire.message, (unsigned long)n.hwnd32,
+                    (unsigned long)n.id, (unsigned long)n.flags,
+                    (unsigned long)n.callback, count, g_privAdds.load(),
+                    g_privDels.load());
+                Wrp81LogMessage(line);
+            }
+        } catch (...) {
+            Wrp81LogMessage("wrp81: tray-registry exception swallowed\r\n");
+        }
+    } else if (m == WM_NCDESTROY) {
+        RemoveWindowSubclass(h, Wrp81TraySubclass, id);
+    }
+    return DefSubclassProc(h, m, w, l);
+}
+static void Wrp81MaybeHookTray(HWND h) noexcept {
+    if (h == nullptr || h == g_trayHooked) return;
+    wchar_t cls[64] = {0};
+    if (!GetClassNameW(h, cls, 63) || _wcsicmp(cls, L"Shell_TrayWnd") != 0) return;
+    if (GetWindowThreadProcessId(h, nullptr) != GetCurrentThreadId()) return;
+    if (SetWindowSubclass(h, Wrp81TraySubclass, 0x81, 0)) {
+        g_trayHooked = h;
+        Wrp81LogMessage("wrp81: tray-registry subclass installed\r\n");
+    }
+}
+#endif  // WRP81_TRAY_REGISTRY
+
 extern "C" LRESULT WINAPI Hooked_DispatchMessageW(const MSG* message) noexcept {
     LRESULT result = 0;
     if (message != nullptr) {
@@ -2324,6 +2415,9 @@ extern "C" LRESULT WINAPI Hooked_DispatchMessageW(const MSG* message) noexcept {
             }
         }
     }
+#ifdef WRP81_TRAY_REGISTRY
+    if (message != nullptr) Wrp81MaybeHookTray(message->hwnd);
+#endif
     if (g_realDispatchMessageW != nullptr) {
 #ifdef WRP81_SEH_GUARD
         result = GuardedDispatch(message);

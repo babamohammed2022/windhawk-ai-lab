@@ -6071,12 +6071,37 @@ static COLORREF WINAPI Hooked_GetThemeColor(HTHEME hTheme, int iPartId,
     return color;
 }
 
+// Evidence-driven suppression: "Customize..." text belongs to the overflow
+// popup only. If it is drawn on a DC owned by a taskbar-family window it is the
+// stray artifact seen next to Start, so the draw is skipped (and logged).
+static bool Wrp81SuppressStrayText(HDC hdc, LPCWSTR text, int count) noexcept {
+    if (text == nullptr || hdc == nullptr) return false;
+    if (std::wcsncmp(text, L"Customize", 9) != 0) return false;
+    (void)count;
+    HWND w = WindowFromDC(hdc);
+    wchar_t cls[64] = {0};
+    if (w != nullptr) GetClassNameW(w, cls, 63);
+    const bool bar = !_wcsicmp(cls, L"Shell_TrayWnd") ||
+        !_wcsicmp(cls, L"ReBarWindow32") || !_wcsicmp(cls, L"MSTaskSwWClass") ||
+        !_wcsicmp(cls, L"Start") || !_wcsicmp(cls, L"TrayNotifyWnd");
+    char line[200];
+    std::snprintf(line, sizeof(line),
+        "wrp81: customize-text hdc=%p window=%p class=%ls suppressed=%d\r\n",
+        (void*)hdc, (void*)w, cls, bar ? 1 : 0);
+    Wrp81LogMessage(line);
+    return bar;
+}
+
 static HRESULT WINAPI Hooked_DrawThemeText(HTHEME hTheme, HDC hdc,
     int iPartId, int iStateId, LPCWSTR text, int iCharCount, DWORD dwTextFlags,
     DWORD dwTextFlags2, LPCRECT pRect) noexcept {
     const DWORD entryError = GetLastError();
     DrawThemeTextFn real = Wrp81ResolveUxtheme(&g_realDrawThemeText,
         "DrawThemeText");
+    if (Wrp81SuppressStrayText(hdc, text, iCharCount)) {
+        SetLastError(entryError);
+        return S_OK;
+    }
     const HRESULT hr = real != nullptr
         ? real(hTheme, hdc, iPartId, iStateId, text, iCharCount, dwTextFlags,
             dwTextFlags2, pRect)

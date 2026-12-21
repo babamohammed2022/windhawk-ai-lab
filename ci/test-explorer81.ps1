@@ -40,7 +40,7 @@ if ($isLocalCopyForce) {
   if (!$compiler) { throw 'Pinned w64devkit g++.exe not found after extraction' }
   Push-Location 'Explorer81-CPP-Edition'
   try {
-    & $compiler.FullName -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++ -DWRP81_FORCE_PAINT_TRAY -DWRP81_FORCE_PAINT_TRAY_NO_EMPTY_GLYPHS -DWRP81_SEH_GUARD -DWRP81_SEH_DEFAULT_VEH -shared -o wrp81.dll src/dllmain.cpp src/language_flyout.cpp src/com_hooks.cpp wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lshell32 -ladvapi32 -lole32 -luuid
+    & $compiler.FullName -std=c++20 -O2 -Wall -Wextra -static-libgcc -static-libstdc++ -DWRP81_FORCE_PAINT_TRAY -DWRP81_FORCE_PAINT_TRAY_NO_EMPTY_GLYPHS -DWRP81_SEH_GUARD -DWRP81_SEH_DEFAULT_VEH -DWRP81_TRAY_REGISTRY -shared -o wrp81.dll src/dllmain.cpp src/language_flyout.cpp src/com_hooks.cpp wrp81.def -lcomctl32 -lgdi32 -lgdiplus -lshlwapi -lshell32 -ladvapi32 -lole32 -luuid
     if ($LASTEXITCODE -ne 0) { throw "wrp81.dll build failed: $LASTEXITCODE" }
   }
   finally { Pop-Location }
