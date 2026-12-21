@@ -590,6 +590,7 @@ def ensure_windhawk_installed() -> dict:
     compiler_dir = os.path.abspath(os.path.join(os.path.dirname(clang_exe), ".."))
 
     return {
+        "windhawk_dir": WINDHAWK_DIR,
         "windhawk_exe": os.path.join(WINDHAWK_DIR, "windhawk.exe"),
         "clang_exe": clang_exe,
         "compiler_dir": compiler_dir,
