@@ -13,7 +13,13 @@ if ($normalizedCustomDll -ieq 'explorer81/custom/force/wrp81.dll') {
   $isLocalCopyForce = $true
 }
 $ErrorActionPreference = 'Continue'
-if (Test-Path $OutDir) { Remove-Item -LiteralPath $OutDir -Recurse -Force }
+if (Test-Path $OutDir) {
+  # Keep the controller bundle created by the preceding build step; clear only
+  # stale test evidence before starting this run.
+  Get-ChildItem -LiteralPath $OutDir -Force | Where-Object {
+    $_.Name -notin @('Explorer81-Controller', 'Explorer81-Controller-Windows-x64.zip')
+  } | Remove-Item -Recurse -Force
+}
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 if ($isLocalCopyForce) {
   # Build the source-copy DLL with the pinned upstream toolchain. The force
