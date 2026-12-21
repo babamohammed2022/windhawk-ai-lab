@@ -553,6 +553,17 @@ def ensure_windhawk_installed() -> dict:
 
     engine_inis = glob.glob(os.path.join(WINDHAWK_DIR, "**", "engine.ini"), recursive=True)
     clangs = glob.glob(os.path.join(WINDHAWK_DIR, "**", "clang++.exe"), recursive=True)
+    if (not engine_inis or not clangs) and os.path.isfile(os.path.join(WINDHAWK_DIR, "windhawk.exe")):
+        # Recent Windhawk installers bootstrap the engine/compiler on first GUI
+        # launch rather than extracting them into the portable folder immediately.
+        log("Windhawk engine/compiler not present after setup; launch the app once to bootstrap them")
+        bootstrap = subprocess.Popen([os.path.join(WINDHAWK_DIR, "windhawk.exe")])
+        deadline = time.time() + 90
+        while time.time() < deadline and (not engine_inis or not clangs):
+            time.sleep(3)
+            engine_inis = glob.glob(os.path.join(WINDHAWK_DIR, "**", "engine.ini"), recursive=True)
+            clangs = glob.glob(os.path.join(WINDHAWK_DIR, "**", "clang++.exe"), recursive=True)
+        log(f"Windhawk bootstrap exit={bootstrap.poll()} engine_ini={engine_inis[:4]} clang={clangs[:4]}")
     if not engine_inis or not clangs:
         root_entries = []
         for root, dirs, files in os.walk(WINDHAWK_DIR):
