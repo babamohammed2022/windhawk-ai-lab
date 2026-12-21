@@ -1,0 +1,5 @@
+theme-setup=PASS
+theme-file=C:\Windows\Resources\Themes\Explorer81Preview\Explorer81-Theme1.theme
+previous-theme=C:\Windows\resources\Themes\aero.theme
+current-theme=C:\Users\runneradmin\AppData\Local\Microsoft\Windows\Themes\Custom.theme
+Use this active theme while starting the experimental Explorer shell; restore with Mode Restore.

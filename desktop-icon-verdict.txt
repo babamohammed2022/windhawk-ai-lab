@@ -1,0 +1,1 @@
+desktop-icon-verdict=PASS mode=real-folder-fallback visible-real-items=15 shell-tray-count=1

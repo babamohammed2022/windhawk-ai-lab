@@ -1,0 +1,22 @@
+[pid=6108 tid=7532] wrp81: seh-guard installed mode=veh selftest=1 veh=0000000000a808b0 base=0x7FFC98540000
+[pid=6108 tid=2244] wrp81: seh-guard SELFTEST #1 raising access violation
+[pid=6108 tid=2244] wrp81: seh-guard VEH saw code=0xC0000005 addr=00007ffc9856261d depth=1 mode=veh
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[0] rip=wrp81.dll+0x2261D rsp=0x3CEF700 handler=wrp81.dll+0x48B20
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[1] rip=wrp81.dll+0x251D9 rsp=0x3CEF730 handler=wrp81.dll+0x48B20  <== guard frame
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[2] rip=explorer.exe+0x1125 rsp=0x3CEF770 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[3] rip=explorer.exe+0x585D8 rsp=0x3CEF800 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[4] rip=SHCORE.dll+0x382CF rsp=0x3CEF830 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[5] rip=KERNEL32.DLL+0x14F80 rsp=0x3CEF910 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[6] rip=ntdll.dll+0x7EDDB rsp=0x3CEF940 handler=ntdll.dll+0x8F130
+[pid=6108 tid=2244] wrp81: seh-guard RECOVERED via=veh code=0xC0000005 addr=0x7FFC9856261D module=wrp81.dll+0x2261D hwnd=000000000002022e msg=0xC028 total=1 (message dropped, shell kept alive)
+[pid=6108 tid=2244] wrp81: seh-guard SELFTEST #2 raising 0xC000041D
+[pid=6108 tid=2244] wrp81: seh-guard VEH saw code=0xC000041D addr=00007ffc9ae6f22c depth=1 mode=veh
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[0] rip=KERNELBASE.dll+0x3F22C rsp=0x3CEF620 handler=KERNELBASE.dll+0xB4E8C
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[1] rip=wrp81.dll+0x22657 rsp=0x3CEF700 handler=wrp81.dll+0x48B20
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[2] rip=wrp81.dll+0x25172 rsp=0x3CEF730 handler=wrp81.dll+0x48B20  <== guard frame
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[3] rip=explorer.exe+0x1125 rsp=0x3CEF770 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[4] rip=explorer.exe+0x585D8 rsp=0x3CEF800 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[5] rip=SHCORE.dll+0x382CF rsp=0x3CEF830 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[6] rip=KERNEL32.DLL+0x14F80 rsp=0x3CEF910 handler=none+0x0
+[pid=6108 tid=2244] wrp81: seh-guard VEH frame[7] rip=ntdll.dll+0x7EDDB rsp=0x3CEF940 handler=ntdll.dll+0x8F130
+[pid=6108 tid=2244] wrp81: seh-guard RECOVERED via=veh code=0xC000041D addr=0x7FFC9AE6F22C module=KERNELBASE.dll+0x3F22C hwnd=000000000002022e msg=0xC028 total=2 (message dropped, shell kept alive)

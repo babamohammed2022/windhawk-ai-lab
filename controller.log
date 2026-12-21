@@ -1,0 +1,53 @@
+[2026-12-21T15:05:32.271] [INFO] Independent wallpaper fallback ready (hidden until partial shell initialization or shell exit)
+[2026-12-21T15:05:32.271] [INFO] Controller started. Manifest='D:\a\_temp\e81-current\manifest-custom.txt' Cache='D:\a\_temp\e81-current\cache' Log='D:\a\_temp\e81-current\controller.log'
+[2026-12-21T15:05:32.271] [INFO] Scope: per-session only. No %WINDIR%, HKLM, or Winlogon\Shell changes are made.
+[2026-12-21T15:05:32.271] [INFO] Crash logger installed: pre-opened handle, VEH+UEF, allocation-free fixed buffer
+[2026-12-21T15:05:32.271] [INFO] Current shell: PID 860 image='C:\Windows\explorer.exe'
+[2026-12-21T15:05:32.271] [INFO] Loaded manifest with 6 pinned items
+[2026-12-21T15:05:32.287] [WARN] Startup cache verification: FAILED - explorer.exe: missing
+[2026-12-21T15:05:37.684] [INFO] User clicked Prepare Files
+[2026-12-21T15:05:37.684] [INFO] Prepare begin items=6 cache=D:\a\_temp\e81-current\cache
+[2026-12-21T15:05:37.684] [INFO] Checking cache item [1/6] explorer.exe
+[2026-12-21T15:05:37.684] [INFO] Downloading [1/6] explorer.exe url=https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/e6eefd9be3e7e87fe1565b97842541090ec61f5e/Explorer81-CPP-Edition/release/alpha-3-current/explorer.exe
+[2026-12-21T15:05:37.857] [INFO] Installed verified cache item [1/6] explorer.exe size=2503168 sha256=28423a41704a1e27a7bf12cbc8df14c250c4f306f8d0e869c0b1d2760999a030
+[2026-12-21T15:05:37.857] [INFO] Checking cache item [2/6] explorer.exe.local
+[2026-12-21T15:05:37.857] [INFO] Downloading [2/6] explorer.exe.local url=https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/e6eefd9be3e7e87fe1565b97842541090ec61f5e/Explorer81-CPP-Edition/release/alpha-3-current/explorer.exe.local
+[2026-12-21T15:05:37.936] [INFO] Installed verified cache item [2/6] explorer.exe.local size=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+[2026-12-21T15:05:37.936] [INFO] Checking cache item [3/6] wrp81.dll
+[2026-12-21T15:05:37.936] [INFO] Already verified; skipping download [3/6] wrp81.dll
+[2026-12-21T15:05:37.936] [INFO] Checking cache item [4/6] settingsyncpolicy.dll
+[2026-12-21T15:05:37.936] [INFO] Downloading [4/6] settingsyncpolicy.dll url=https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/e6eefd9be3e7e87fe1565b97842541090ec61f5e/Explorer81-CPP-Edition/release/alpha-3-current/settingsyncpolicy.dll
+[2026-12-21T15:05:38.014] [INFO] Installed verified cache item [4/6] settingsyncpolicy.dll size=38888 sha256=03c6d5d5161349edd07c033f96c34d8137eed28d468b1327da4f84781e176f1b
+[2026-12-21T15:05:38.014] [INFO] Checking cache item [5/6] en-US\explorer.exe.mui
+[2026-12-21T15:05:38.014] [INFO] Downloading [5/6] en-US\explorer.exe.mui url=https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/e6eefd9be3e7e87fe1565b97842541090ec61f5e/Explorer81-CPP-Edition/release/alpha-3-current/en-US/explorer.exe.mui
+[2026-12-21T15:05:38.092] [INFO] Installed verified cache item [5/6] en-US\explorer.exe.mui size=18944 sha256=c9134b7bd3fe2e207d941bee83981f6a7328cc66a8266fe80d017adbe1e898ae
+[2026-12-21T15:05:38.092] [INFO] Checking cache item [6/6] en-US\shell32.dll.mui
+[2026-12-21T15:05:38.092] [INFO] Downloading [6/6] en-US\shell32.dll.mui url=https://raw.githubusercontent.com/babamohammed2022/windhawk-ai-lab/e6eefd9be3e7e87fe1565b97842541090ec61f5e/Explorer81-CPP-Edition/release/alpha-3-current/en-US/shell32.dll.mui
+[2026-12-21T15:05:38.185] [INFO] Installed verified cache item [6/6] en-US\shell32.dll.mui size=417280 sha256=442f5b6ab511f1326f40825ace9c1ce535b487d36515e03630b1999e0baa1e33
+[2026-12-21T15:05:38.185] [INFO] Prepare complete: OK - 6/6 items verified (exact size + SHA-256)
+[2026-12-21T15:05:41.761] [INFO] User confirmed experimental Explorer switch
+[2026-12-21T15:05:41.770] [INFO] Cache re-verified before SwitchShell: OK - 6/6 items verified (exact size + SHA-256)
+[2026-12-21T15:05:41.770] [INFO] SwitchShell begin target=experimental current_pid=860 current_image='C:\Windows\explorer.exe' experimental='D:\a\_temp\e81-current\cache\explorer.exe'
+[2026-12-21T15:05:41.770] [INFO] SwitchShell: requesting graceful exit from PID 860 image='C:\Windows\explorer.exe'
+[2026-12-21T15:05:44.273] [WARN] SwitchShell: shell still alive after 2500 ms; stopping only the verified PID
+[2026-12-21T15:05:44.304] [INFO] SwitchShell: stopped verified shell PID 860 after graceful wait expired
+[2026-12-21T15:05:44.304] [INFO] SwitchShell: launched experimental Explorer PID 6108
+[2026-12-21T15:05:44.977] [INFO] SwitchShell complete: experimental Explorer PID 6108 owns the shell (Alpha 2, non-final)
+[2026-12-21T15:05:44.977] [INFO] SHELL_MONITOR_START pid=6108 image='D:\a\_temp\e81-current\cache\explorer.exe' readiness_delay_ms=7000
+[2026-12-21T15:05:44.977] [INFO] Use experimental Explorer: switch succeeded
+[2026-12-21T15:05:44.977] [INFO] SHELL_MONITOR_WAIT pid=6108 image='D:\a\_temp\e81-current\cache\explorer.exe'
+[2026-12-21T15:05:44.992] [INFO] Real-state network, volume and battery notification indicators started
+[2026-12-21T15:05:52.116] [WARN] SHELL_DESKTOP_EMPTY pid=6108 start=1 tray_clock=1 desktop_view=1 desktop_items=0 taskbar=1 taskbar_windows=0 recovery=show shell Desktop namespace items without adding a taskbar
+[2026-12-21T15:05:52.116] [WARN] Desktop icon recovery layer shown; experimental shell and its single taskbar remain active
+[2026-12-21T15:06:21.553] [INFO] User clicked Restore Native Explorer
+[2026-12-21T15:06:21.631] [INFO] SHELL_MONITOR_STOP pid=6108 elapsed_ms=36656
+[2026-12-21T15:06:21.631] [INFO] Restore pre-owner: pid=6108 image='D:\a\_temp\e81-current\cache\explorer.exe' classification=experimental
+[2026-12-21T15:06:21.631] [INFO] Restore begin target=native current_pid=6108 current_image='D:\a\_temp\e81-current\cache\explorer.exe' native='C:\Windows\explorer.exe'
+[2026-12-21T15:06:21.631] [INFO] SwitchShell: requesting graceful exit from PID 6108 image='D:\a\_temp\e81-current\cache\explorer.exe'
+[2026-12-21T15:06:24.133] [WARN] SwitchShell: shell still alive after 2500 ms; stopping only the verified PID
+[2026-12-21T15:06:24.149] [INFO] SwitchShell: stopped verified shell PID 6108 after graceful wait expired
+[2026-12-21T15:06:24.149] [INFO] Restore: launched native Explorer PID 7028
+[2026-12-21T15:06:24.368] [INFO] Restore post-owner: pid=7028 image='C:\Windows\explorer.exe'
+[2026-12-21T15:06:24.368] [INFO] Restore complete: native Windows Explorer PID 7028 owns the shell
+[2026-12-21T15:06:24.368] [INFO] Restore native Explorer: succeeded
+[2026-12-21T15:06:24.587] [INFO] Removed controller-owned status indicators after native Explorer restore

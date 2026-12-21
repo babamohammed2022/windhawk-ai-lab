@@ -1,0 +1,2 @@
+clock-verdict=PASS visible clock glyph pixels detected
+clock-nondominant-pixels=395
