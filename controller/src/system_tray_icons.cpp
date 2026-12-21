@@ -4,6 +4,8 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <shellapi.h>
 #include <iphlpapi.h>
@@ -52,8 +54,9 @@ struct Indicator {
 struct State {
     HWND window = nullptr;
     std::array<Indicator, 3> indicators = {{
-        {kIconNetwork, &kGuidNetwork}, {kIconVolume, &kGuidVolume},
-        {kIconBattery, &kGuidBattery}}};
+        {kIconNetwork, &kGuidNetwork, nullptr, false, {}},
+        {kIconVolume, &kGuidVolume, nullptr, false, {}},
+        {kIconBattery, &kGuidBattery, nullptr, false, {}}}};
     bool network = false;
     bool networkWireless = false;
     bool networkAvailable = false;
@@ -152,7 +155,7 @@ bool downloadAsset(const std::wstring& path, const LegacyAsset& asset)
             WinHttpQueryHeaders(request, WINHTTP_QUERY_LOCATION,
                 WINHTTP_HEADER_NAME_BY_INDEX, nullptr, &needed,
                 WINHTTP_NO_HEADER_INDEX);
-            std::vector<wchar_t> location(needed / sizeof(wchar_t) + 1, L'\\0');
+            std::vector<wchar_t> location(needed / sizeof(wchar_t) + 1, wchar_t{});
             bool gotLocation = needed && needed < 32768 * sizeof(wchar_t) &&
                 WinHttpQueryHeaders(request, WINHTTP_QUERY_LOCATION,
                     WINHTTP_HEADER_NAME_BY_INDEX, location.data(), &needed,
@@ -577,7 +580,7 @@ void publish(State& state, Indicator& indicator, const std::wstring& tip)
     data.hIcon = fresh;
     const size_t tipChars = std::min(tip.size(), std::size(data.szTip) - 1);
     std::copy_n(tip.data(), tipChars, data.szTip);
-    data.szTip[tipChars] = L'\\0';
+    data.szTip[tipChars] = wchar_t{};
     BOOL ok = FALSE;
     if (indicator.registered) {
         ok = Shell_NotifyIconW(NIM_MODIFY, &data);
