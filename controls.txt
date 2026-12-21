@@ -1,0 +1,12 @@
+301c2 [Wrp81ExplorerAlpha2ControllerWindow] 'Explorer8.1 Controller Alpha 3 - Experimental Shell Alpha 2 (Non-Final)'
+301bc [Static] 'EXPERIMENTAL — Explorer8.1 Alpha 2 shell (non-final), controller Alpha 3. Per-session shell only.
+Never modifies %WINDIR%, HKLM, or Winlogon\Shell. Keep this window open while active; Restore Native Explorer is always one click away.'
+40216 [Static] 'Manifest: D:\a\_temp\e81\manifest-custom.txt   |   Cache: D:\a\_temp\e81\cache   |   Log: D:\a\_temp\e81\controller.log'
+201c6 [Static] 'Verification/hash: FAILED - explorer.exe: missing'
+4019e [msctls_progress32] ''
+301d8 [Button] '1. Prepare Files'
+201da [Button] '2. Use Experimental Explorer 8.1'
+301e6 [Button] '3. Restore Native Explorer'
+20204 [Static] 'Live log:'
+3015e [Edit] ''
+

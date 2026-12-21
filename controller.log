@@ -1,0 +1,49 @@
+[2026-12-21T14:23:32.039] [INFO] Controller started. Manifest='D:\a\_temp\e81\manifest-custom.txt' Cache='D:\a\_temp\e81\cache' Log='D:\a\_temp\e81\controller.log'
+[2026-12-21T14:23:32.039] [INFO] Scope: per-session only. No %WINDIR%, HKLM, or Winlogon\Shell changes are made.
+[2026-12-21T14:23:32.039] [INFO] Crash logger installed: pre-opened handle, VEH+UEF, allocation-free fixed buffer
+[2026-12-21T14:23:32.039] [INFO] Current shell: PID 4632 image='C:\Windows\explorer.exe'
+[2026-12-21T14:23:32.039] [INFO] Loaded manifest with 6 pinned items
+[2026-12-21T14:23:32.039] [WARN] Startup cache verification: FAILED - explorer.exe: missing
+[2026-12-21T14:23:37.365] [INFO] User clicked Prepare Files
+[2026-12-21T14:23:37.365] [INFO] Prepare begin items=6 cache=D:\a\_temp\e81\cache
+[2026-12-21T14:23:37.365] [INFO] Checking cache item [1/6] explorer.exe
+[2026-12-21T14:23:37.365] [INFO] Downloading [1/6] explorer.exe url=https://raw.githubusercontent.com/ryzen8445-cell/explorer8.1-CPP-Edition/alpha-3/release/alpha-3/explorer.exe
+[2026-12-21T14:23:37.459] [INFO] Installed verified cache item [1/6] explorer.exe size=2503168 sha256=28423a41704a1e27a7bf12cbc8df14c250c4f306f8d0e869c0b1d2760999a030
+[2026-12-21T14:23:37.459] [INFO] Checking cache item [2/6] explorer.exe.local
+[2026-12-21T14:23:37.459] [INFO] Downloading [2/6] explorer.exe.local url=https://raw.githubusercontent.com/ryzen8445-cell/explorer8.1-CPP-Edition/alpha-3/release/alpha-3/explorer.exe.local
+[2026-12-21T14:23:37.459] [INFO] Installed verified cache item [2/6] explorer.exe.local size=0 sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+[2026-12-21T14:23:37.459] [INFO] Checking cache item [3/6] wrp81.dll
+[2026-12-21T14:23:37.459] [INFO] Already verified; skipping download [3/6] wrp81.dll
+[2026-12-21T14:23:37.459] [INFO] Checking cache item [4/6] settingsyncpolicy.dll
+[2026-12-21T14:23:37.459] [INFO] Downloading [4/6] settingsyncpolicy.dll url=https://raw.githubusercontent.com/ryzen8445-cell/explorer8.1-CPP-Edition/alpha-3/release/alpha-3/settingsyncpolicy.dll
+[2026-12-21T14:23:37.475] [INFO] Installed verified cache item [4/6] settingsyncpolicy.dll size=38888 sha256=03c6d5d5161349edd07c033f96c34d8137eed28d468b1327da4f84781e176f1b
+[2026-12-21T14:23:37.475] [INFO] Checking cache item [5/6] en-US\explorer.exe.mui
+[2026-12-21T14:23:37.475] [INFO] Downloading [5/6] en-US\explorer.exe.mui url=https://raw.githubusercontent.com/ryzen8445-cell/explorer8.1-CPP-Edition/alpha-3/release/alpha-3/en-US/explorer.exe.mui
+[2026-12-21T14:23:37.490] [INFO] Installed verified cache item [5/6] en-US\explorer.exe.mui size=18944 sha256=c9134b7bd3fe2e207d941bee83981f6a7328cc66a8266fe80d017adbe1e898ae
+[2026-12-21T14:23:37.490] [INFO] Checking cache item [6/6] en-US\shell32.dll.mui
+[2026-12-21T14:23:37.490] [INFO] Downloading [6/6] en-US\shell32.dll.mui url=https://raw.githubusercontent.com/ryzen8445-cell/explorer8.1-CPP-Edition/alpha-3/release/alpha-3/en-US/shell32.dll.mui
+[2026-12-21T14:23:37.506] [INFO] Installed verified cache item [6/6] en-US\shell32.dll.mui size=417280 sha256=442f5b6ab511f1326f40825ace9c1ce535b487d36515e03630b1999e0baa1e33
+[2026-12-21T14:23:37.506] [INFO] Prepare complete: OK - 6/6 items verified (exact size + SHA-256)
+[2026-12-21T14:23:41.448] [INFO] User confirmed experimental Explorer switch
+[2026-12-21T14:23:41.448] [INFO] Cache re-verified before SwitchShell: OK - 6/6 items verified (exact size + SHA-256)
+[2026-12-21T14:23:41.448] [INFO] SwitchShell begin target=experimental current_pid=4632 current_image='C:\Windows\explorer.exe' experimental='D:\a\_temp\e81\cache\explorer.exe'
+[2026-12-21T14:23:41.448] [INFO] SwitchShell: requesting graceful exit from PID 4632 image='C:\Windows\explorer.exe'
+[2026-12-21T14:23:43.951] [WARN] SwitchShell: shell still alive after 2500 ms; stopping only the verified PID
+[2026-12-21T14:23:43.982] [INFO] SwitchShell: stopped verified shell PID 4632 after graceful wait expired
+[2026-12-21T14:23:43.982] [INFO] SwitchShell: launched experimental Explorer PID 5348
+[2026-12-21T14:23:44.654] [INFO] SwitchShell complete: experimental Explorer PID 5348 owns the shell (Alpha 2, non-final)
+[2026-12-21T14:23:44.654] [INFO] SHELL_MONITOR_START pid=5348 image='D:\a\_temp\e81\cache\explorer.exe' readiness_delay_ms=7000
+[2026-12-21T14:23:44.654] [INFO] Use experimental Explorer: switch succeeded
+[2026-12-21T14:23:44.654] [INFO] SHELL_MONITOR_WAIT pid=5348 image='D:\a\_temp\e81\cache\explorer.exe'
+[2026-12-21T14:23:51.802] [INFO] SHELL_READY pid=5348 start=1 tray_clock=1 desktop_icons=1 taskbar=1 taskbar_windows=0
+[2026-12-21T14:24:24.187] [INFO] User clicked Restore Native Explorer
+[2026-12-21T14:24:24.218] [INFO] SHELL_MONITOR_STOP pid=5348 elapsed_ms=39563
+[2026-12-21T14:24:24.218] [INFO] Restore pre-owner: pid=5348 image='D:\a\_temp\e81\cache\explorer.exe' classification=experimental
+[2026-12-21T14:24:24.218] [INFO] Restore begin target=native current_pid=5348 current_image='D:\a\_temp\e81\cache\explorer.exe' native='C:\Windows\explorer.exe'
+[2026-12-21T14:24:24.218] [INFO] SwitchShell: requesting graceful exit from PID 5348 image='D:\a\_temp\e81\cache\explorer.exe'
+[2026-12-21T14:24:26.723] [WARN] SwitchShell: shell still alive after 2500 ms; stopping only the verified PID
+[2026-12-21T14:24:26.731] [INFO] SwitchShell: stopped verified shell PID 5348 after graceful wait expired
+[2026-12-21T14:24:26.731] [INFO] Restore: launched native Explorer PID 3900
+[2026-12-21T14:24:26.966] [INFO] Restore post-owner: pid=3900 image='C:\Windows\explorer.exe'
+[2026-12-21T14:24:26.966] [INFO] Restore complete: native Windows Explorer PID 3900 owns the shell
+[2026-12-21T14:24:26.966] [INFO] Restore native Explorer: succeeded
