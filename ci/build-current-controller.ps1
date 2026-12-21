@@ -66,15 +66,20 @@ $package = Join-Path $evidenceDirectory 'Explorer81-Controller'
 New-Item -ItemType Directory -Force -Path $package | Out-Null
 Copy-Item $controllerExe (Join-Path $package 'explorer81_controller.exe') -Force
 Copy-Item (Join-Path $repoRoot 'controller/manifest.txt') (Join-Path $package 'manifest.txt') -Force
+Copy-Item (Join-Path $repoRoot 'explorer81/Temi_Windows_8.1_x64.zip') `
+  (Join-Path $package 'Temi_Windows_8.1_x64.zip') -Force
 @'
 Explorer81 Controller - experimental test build
 
 1. Extract this folder on a Windows x64 PC.
 2. Run explorer81_controller.exe. Keep this controller window open while
    Explorer 8.1 is active.
-3. Use "Prepare Files" to download and verify the pinned shell files.
-4. Choose "Use Experimental Explorer 8.1" only in a disposable test session.
-5. Use "Restore Native Explorer" to return to normal Windows Explorer.
+3. The included Temi_Windows_8.1_x64.zip contains the original Windows 8.1
+   theme assets. For the visual test, use the companion CI screenshot/report;
+   the controller does not install or replace theme files automatically.
+4. Use "Prepare Files" to download and verify the pinned shell files.
+5. Choose "Use Experimental Explorer 8.1" only in a disposable test session.
+6. Use "Restore Native Explorer" to return to normal Windows Explorer.
 
 This is an experimental, non-final shell replacement. Test only if you can
 restore the native shell; do not use on a production-critical session. The

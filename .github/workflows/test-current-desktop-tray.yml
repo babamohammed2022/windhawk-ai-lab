@@ -10,6 +10,8 @@ on:
       - 'Explorer81-CPP-Edition/tools/pe_patch.cpp'
       - 'ci/test-explorer81.ps1'
       - 'ci/build-current-controller.ps1'
+      - 'ci/test-win81-theme.ps1'
+      - 'explorer81/Temi_Windows_8.1_x64.zip'
       - '.github/workflows/test-current-desktop-tray.yml'
 
 permissions:
@@ -39,6 +41,14 @@ jobs:
             -CustomDll 'explorer81/custom/force/wrp81.dll' `
             -ControllerPath 'controller/build-ci/explorer81_controller.exe' `
             -ManifestPath 'controller/manifest.txt'
+
+      - name: Apply and capture Windows 8.1 theme preview
+        if: always()
+        shell: pwsh
+        run: |
+          ./ci/test-win81-theme.ps1 `
+            -ArchivePath 'explorer81/Temi_Windows_8.1_x64.zip' `
+            -OutDir "$env:RUNNER_TEMP\e81-current"
 
       - name: Upload Windows test evidence
         if: always()
