@@ -3,8 +3,17 @@ $ErrorActionPreference = 'Stop'
 $evidenceDirectory = Join-Path $env:RUNNER_TEMP 'e81-current'
 New-Item -ItemType Directory -Force -Path $evidenceDirectory | Out-Null
 $transcriptPath = Join-Path $evidenceDirectory 'controller-build-transcript.txt'
+$buildOutputPath = Join-Path $evidenceDirectory 'controller-build-output.txt'
+Set-Content -Path $buildOutputPath -Value ''
 Start-Transcript -Path $transcriptPath -Force | Out-Null
+function Invoke-LoggedNative {
+  param([string]$Executable, [string[]]$NativeArgs, [string]$FailureMessage)
+  & $Executable @NativeArgs 2>&1 | Tee-Object -FilePath $buildOutputPath -Append
+  $nativeExitCode = $LASTEXITCODE
+  if ($nativeExitCode -ne 0) { throw "$FailureMessage (exit $nativeExitCode)" }
+}
 trap {
+  try { "BUILD SCRIPT ERROR: $($_.Exception.ToString())" | Add-Content -Path $buildOutputPath } catch {}
   try { Stop-Transcript | Out-Null } catch {}
   throw
 }
@@ -35,14 +44,18 @@ if (!$make) { throw 'Pinned w64devkit mingw32-make.exe not found' }
 $env:Path = "$toolBin;$env:Path"
 
 $buildPath = Join-Path $repoRoot $BuildDirectory
-& cmake -S (Join-Path $repoRoot 'controller') -B $buildPath -G 'MinGW Makefiles' `
-  "-DCMAKE_CXX_COMPILER=$($compiler.FullName)" `
-  "-DCMAKE_MAKE_PROGRAM=$($make.FullName)" `
-  '-DCMAKE_BUILD_TYPE=Release' '-DBUILD_TESTING=ON'
-if ($LASTEXITCODE -ne 0) { throw "CMake configure failed: $LASTEXITCODE" }
-& cmake --build $buildPath --parallel 2
-if ($LASTEXITCODE -ne 0) { throw "Controller/core-test build failed: $LASTEXITCODE" }
-& ctest --test-dir $buildPath --output-on-failure
-if ($LASTEXITCODE -ne 0) { throw "Native Windows core tests failed: $LASTEXITCODE" }
+Invoke-LoggedNative -Executable 'cmake' -NativeArgs @(
+  '-S', (Join-Path $repoRoot 'controller'), '-B', $buildPath,
+  '-G', 'MinGW Makefiles',
+  "-DCMAKE_CXX_COMPILER=$($compiler.FullName)",
+  "-DCMAKE_MAKE_PROGRAM=$($make.FullName)",
+  '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_TESTING=ON'
+) -FailureMessage 'CMake configure failed'
+Invoke-LoggedNative -Executable 'cmake' -NativeArgs @(
+  '--build', $buildPath, '--parallel', '2'
+) -FailureMessage 'Controller/core-test build failed'
+Invoke-LoggedNative -Executable 'ctest' -NativeArgs @(
+  '--test-dir', $buildPath, '--output-on-failure'
+) -FailureMessage 'Native Windows core tests failed'
 Write-Host "Built updated controller: $(Join-Path $buildPath 'explorer81_controller.exe')"
 Stop-Transcript | Out-Null
