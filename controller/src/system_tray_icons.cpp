@@ -42,6 +42,12 @@ const GUID kGuidVolume = {0x6c7336f0, 0x8a60, 0x4f2a,
     {0x9e, 0x51, 0x2e, 0x7a, 0x3c, 0x81, 0xa0, 0x12}};
 const GUID kGuidBattery = {0x6c7336f0, 0x8a60, 0x4f2a,
     {0x9e, 0x51, 0x2e, 0x7a, 0x3c, 0x81, 0xa0, 0x13}};
+const CLSID kClsidMmDeviceEnumerator = {0xbcde0395, 0xe52f, 0x467c,
+    {0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e}};
+const IID kIidMmDeviceEnumerator = {0xa95664d2, 0x9614, 0x4f35,
+    {0xa7, 0x46, 0xde, 0x8d, 0xb6, 0x36, 0x17, 0xe6}};
+const IID kIidAudioEndpointVolume = {0x5cdf2c82, 0x841e, 0x4546,
+    {0x97, 0x22, 0x0c, 0xf7, 0x40, 0x78, 0x22, 0x9a}};
 
 struct Indicator {
     UINT id;
@@ -511,8 +517,8 @@ bool queryNetwork(bool& available, bool& wireless)
 bool queryVolume(float& volume, bool& muted)
 {
     IMMDeviceEnumerator* enumerator = nullptr;
-    HRESULT hr = CoCreateInstance(CLSID_MMDeviceEnumerator, nullptr,
-        CLSCTX_INPROC_SERVER, IID_IMMDeviceEnumerator,
+    HRESULT hr = CoCreateInstance(kClsidMmDeviceEnumerator, nullptr,
+        CLSCTX_INPROC_SERVER, kIidMmDeviceEnumerator,
         reinterpret_cast<void**>(&enumerator));
     if (FAILED(hr) || !enumerator) return false;
     IMMDevice* device = nullptr;
@@ -520,7 +526,7 @@ bool queryVolume(float& volume, bool& muted)
     enumerator->Release();
     if (FAILED(hr) || !device) return false;
     IAudioEndpointVolume* endpoint = nullptr;
-    hr = device->Activate(IID_IAudioEndpointVolume, CLSCTX_INPROC_SERVER,
+    hr = device->Activate(kIidAudioEndpointVolume, CLSCTX_INPROC_SERVER,
         nullptr, reinterpret_cast<void**>(&endpoint));
     device->Release();
     if (FAILED(hr) || !endpoint) return false;
