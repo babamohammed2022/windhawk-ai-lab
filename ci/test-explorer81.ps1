@@ -475,6 +475,17 @@ try {
   }
   [W]::Minimize($cpid); Start-Sleep 3
   Shot '03b-tray.png'
+  # The tray probe opens the overflow panel. On the hosted 1024x768 Windows
+  # desktop the speaker glyph is the middle status icon in its top row. Click
+  # it to exercise the real shell callback and preserve the resulting flyout.
+  $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $volumeX = $screen.Width - 254
+  $volumeY = $screen.Height - 146
+  $volumeClick = [W]::ClickAt($volumeX, $volumeY)
+  "volume-flyout-click=$([int]$volumeClick) point=$volumeX,$volumeY" |
+    Set-Content -Path (Join-Path $OutDir 'volume-flyout-click.txt') -Encoding UTF8
+  Start-Sleep -Seconds 2
+  Shot '03g-volume-flyout.png'
   if ($shellPid) { [W]::DumpDetail($shellPid) | Out-File (Join-Path $OutDir 'shell-windows.txt') }
   if ($isLocalCopyForce) {
     $clockVerdict = 'clock-verdict=FAIL clock window or screenshot missing'
