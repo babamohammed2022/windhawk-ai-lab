@@ -145,14 +145,9 @@ bool loadCurrentWallpaper() noexcept
     return true;
 }
 
-void paintWallpaper(HWND hwnd) noexcept
+void paintWallpaperToDc(HDC target, const RECT& client) noexcept
 {
-    PAINTSTRUCT paint = {};
-    HDC target = BeginPaint(hwnd, &paint);
     if (target == nullptr) return;
-
-    RECT client = {};
-    GetClientRect(hwnd, &client);
     HBRUSH background = CreateSolidBrush(GetSysColor(COLOR_DESKTOP));
     if (background != nullptr) {
         FillRect(target, &client, background);
@@ -177,6 +172,16 @@ void paintWallpaper(HWND hwnd) noexcept
             DeleteDC(source);
         }
     }
+}
+
+void paintWallpaper(HWND hwnd) noexcept
+{
+    PAINTSTRUCT paint = {};
+    HDC target = BeginPaint(hwnd, &paint);
+    if (target == nullptr) return;
+    RECT client = {};
+    GetClientRect(hwnd, &client);
+    paintWallpaperToDc(target, client);
     EndPaint(hwnd, &paint);
 }
 
@@ -265,6 +270,12 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
         return 0;
     case WM_ERASEBKGND:
         return 1;
+    case WM_PRINTCLIENT: {
+        RECT client = {};
+        GetClientRect(hwnd, &client);
+        paintWallpaperToDc(reinterpret_cast<HDC>(wParam), client);
+        return 0;
+    }
     case WM_NCHITTEST: {
         if (g_state.iconView != nullptr && IsWindow(g_state.iconView)) {
             LVHITTESTINFO hit = {};
@@ -370,7 +381,8 @@ bool createWallpaperWindow(HINSTANCE instance) noexcept
                 ListView_SetTextBkColor(g_state.iconView, CLR_NONE);
                 ListView_SetTextColor(g_state.iconView, RGB(255, 255, 255));
                 ListView_SetExtendedListViewStyle(g_state.iconView,
-                    LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+                    LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP |
+                    LVS_EX_TRANSPARENTBKGND | LVS_EX_TRANSPARENTSHADOWTEXT);
                 ListView_SetIconSpacing(g_state.iconView,
                     iconWidth + 44, iconHeight + 58);
             }
