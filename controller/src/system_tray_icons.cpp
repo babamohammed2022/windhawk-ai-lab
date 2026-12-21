@@ -22,6 +22,8 @@
 #include <cwctype>
 #include <filesystem>
 #include <iterator>
+#include <memory>
+#include <new>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -665,28 +667,53 @@ void launchCommand(const wchar_t* file, const wchar_t* args = nullptr)
     ShellExecuteExW(&exec);
 }
 
-bool launchSndvolAt(POINT point)
+DWORD WINAPI launchSndvolThread(void* context)
 {
-    if (point.x < -32768 || point.x > 32767 ||
-        point.y < -32768 || point.y > 32767) return false;
+    std::unique_ptr<POINT> point(static_cast<POINT*>(context));
     wchar_t systemDirectory[MAX_PATH]{};
     const UINT length = GetSystemDirectoryW(systemDirectory,
-                                             static_cast<UINT>(std::size(systemDirectory)));
-    if (!length || length >= std::size(systemDirectory)) return false;
-    const std::wstring executable = std::wstring(systemDirectory) + L"\\SndVol.exe";
-    const DWORD packed = static_cast<DWORD>(MAKELONG(
-        static_cast<WORD>(point.x), static_cast<WORD>(point.y)));
-    std::wstring command = L"\"" + executable + L"\" -f " +
-                           std::to_wstring(static_cast<unsigned long>(packed));
+        static_cast<UINT>(std::size(systemDirectory)));
+    if (!length || length >= std::size(systemDirectory)) return 0;
+
+    const DWORD packed = static_cast<DWORD>(MAKELONG(point->x, point->y));
+    std::wstring command = L"\"" + std::wstring(systemDirectory) +
+        L"\\SndVol.exe\" -f " +
+        std::to_wstring(static_cast<unsigned long>(packed));
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_FORCEOFFFEEDBACK;
     PROCESS_INFORMATION process{};
-    if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr,
-                        FALSE, 0, nullptr, nullptr, &startup, &process))
+    if (CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0,
+                       nullptr, nullptr, &startup, &process)) {
+        CloseHandle(process.hProcess);
+        CloseHandle(process.hThread);
+    } else {
+        // Keep a graceful fallback for Windows images where SndVol.exe is not
+        // present at the expected system path or rejects the legacy -f switch.
+        launchCommand(L"sndvol.exe");
+    }
+    return 0;
+}
+
+bool launchSndvolAtCursor()
+{
+    static DWORD lastLaunchTick = 0;
+    const DWORD now = GetTickCount();
+    if (now - lastLaunchTick < 400) return true;
+    lastLaunchTick = now;
+
+    auto* point = new (std::nothrow) POINT{};
+    if (!point) return false;
+    if (!GetCursorPos(point)) {
+        delete point;
         return false;
-    if (process.hThread) CloseHandle(process.hThread);
-    if (process.hProcess) CloseHandle(process.hProcess);
+    }
+    HANDLE thread = CreateThread(nullptr, 0, launchSndvolThread, point, 0, nullptr);
+    if (!thread) {
+        delete point;
+        return false;
+    }
+    CloseHandle(thread);
     return true;
 }
 
@@ -745,7 +772,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             }
             if (point.x == -1 && point.y == -1) GetCursorPos(&point);
             if (id == kIconNetwork) launchCommand(L"ncpa.cpl");
-            else if (id == kIconVolume && !launchSndvolAt(point))
+            else if (id == kIconVolume && !launchSndvolAtCursor())
                 launchCommand(L"sndvol.exe");
             else if (id == kIconBattery) launchCommand(L"powercfg.cpl");
         }
