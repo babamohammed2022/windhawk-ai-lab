@@ -38,7 +38,7 @@ const GUID kWicPixelFormat32bppBGR = {
     {0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, 0x0E}};
 
 struct DesktopIconItem {
-    std::wstring path;
+    PIDLIST_ABSOLUTE pidl = nullptr;
 };
 
 struct WallpaperState {
@@ -190,73 +190,68 @@ void clearDesktopIcons() noexcept
     if (g_state.iconView != nullptr && IsWindow(g_state.iconView)) {
         ListView_DeleteAllItems(g_state.iconView);
     }
+    for (auto& icon : g_state.icons) {
+        if (icon.pidl) CoTaskMemFree(icon.pidl);
+    }
     g_state.icons.clear();
     if (g_state.iconImages != nullptr) ImageList_RemoveAll(g_state.iconImages);
-}
-
-void addDesktopDirectory(const wchar_t* directory)
-{
-    if (directory == nullptr || *directory == L'\0') return;
-    const std::wstring pattern = std::wstring(directory) + L"\\*";
-    WIN32_FIND_DATAW data = {};
-    HANDLE find = FindFirstFileW(pattern.c_str(), &data);
-    if (find == INVALID_HANDLE_VALUE) return;
-
-    do {
-        if (std::wcscmp(data.cFileName, L".") == 0 ||
-            std::wcscmp(data.cFileName, L"..") == 0 ||
-            (data.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN |
-                                      FILE_ATTRIBUTE_SYSTEM)) != 0) {
-            continue;
-        }
-        const std::wstring fullPath = std::wstring(directory) + L"\\" +
-                                      data.cFileName;
-        SHFILEINFOW info = {};
-        if (SHGetFileInfoW(fullPath.c_str(), data.dwFileAttributes, &info,
-                sizeof(info), SHGFI_ICON | SHGFI_DISPLAYNAME |
-                SHGFI_LARGEICON) == 0 || info.hIcon == nullptr) {
-            continue;
-        }
-        const int image = ImageList_AddIcon(g_state.iconImages, info.hIcon);
-        DestroyIcon(info.hIcon);
-        if (image < 0) continue;
-
-        const LPARAM itemIndex = static_cast<LPARAM>(g_state.icons.size());
-        g_state.icons.push_back({fullPath});
-        LVITEMW item = {};
-        item.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
-        item.iItem = ListView_GetItemCount(g_state.iconView);
-        item.pszText = info.szDisplayName;
-        item.iImage = image;
-        item.lParam = itemIndex;
-        if (ListView_InsertItem(g_state.iconView, &item) < 0) {
-            g_state.icons.pop_back();
-        }
-    } while (FindNextFileW(find, &data));
-    FindClose(find);
 }
 
 void populateDesktopIcons() noexcept
 {
     if (g_state.iconView == nullptr || !IsWindow(g_state.iconView) ||
         g_state.iconImages == nullptr) return;
+    IShellFolder* desktop = nullptr;
+    IEnumIDList* enumeration = nullptr;
     try {
         clearDesktopIcons();
-        wchar_t userDesktop[MAX_PATH] = {};
-        wchar_t commonDesktop[MAX_PATH] = {};
-        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_DESKTOPDIRECTORY,
-                nullptr, SHGFP_TYPE_CURRENT, userDesktop))) {
-            addDesktopDirectory(userDesktop);
+        if (FAILED(SHGetDesktopFolder(&desktop)) || !desktop) return;
+        const HRESULT enumResult = desktop->EnumObjects(nullptr,
+            SHCONTF_FOLDERS | SHCONTF_NONFOLDERS | SHCONTF_FASTITEMS,
+            &enumeration);
+        if (SUCCEEDED(enumResult) && enumeration) {
+            PITEMID_CHILD child = nullptr;
+            ULONG fetched = 0;
+            while (enumeration->Next(1, &child, &fetched) == S_OK && fetched == 1) {
+                PIDLIST_ABSOLUTE absolute = ILCloneFull(child);
+                CoTaskMemFree(child);
+                child = nullptr;
+                if (!absolute) continue;
+                SHFILEINFOW info = {};
+                const DWORD_PTR got = SHGetFileInfoW(
+                    reinterpret_cast<LPCWSTR>(absolute), 0, &info, sizeof(info),
+                    SHGFI_PIDL | SHGFI_ICON | SHGFI_DISPLAYNAME | SHGFI_LARGEICON);
+                if (!got || !info.hIcon) {
+                    CoTaskMemFree(absolute);
+                    continue;
+                }
+                const int image = ImageList_AddIcon(g_state.iconImages, info.hIcon);
+                DestroyIcon(info.hIcon);
+                if (image < 0) {
+                    CoTaskMemFree(absolute);
+                    continue;
+                }
+                const LPARAM itemIndex = static_cast<LPARAM>(g_state.icons.size());
+                g_state.icons.push_back({absolute});
+                LVITEMW item = {};
+                item.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
+                item.iItem = ListView_GetItemCount(g_state.iconView);
+                item.pszText = info.szDisplayName;
+                item.iImage = image;
+                item.lParam = itemIndex;
+                if (ListView_InsertItem(g_state.iconView, &item) < 0) {
+                    CoTaskMemFree(g_state.icons.back().pidl);
+                    g_state.icons.pop_back();
+                }
+            }
+            if (child) CoTaskMemFree(child);
+            ListView_Arrange(g_state.iconView, LVA_DEFAULT);
         }
-        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_DESKTOPDIRECTORY,
-                nullptr, SHGFP_TYPE_CURRENT, commonDesktop)) &&
-            _wcsicmp(userDesktop, commonDesktop) != 0) {
-            addDesktopDirectory(commonDesktop);
-        }
-        ListView_Arrange(g_state.iconView, LVA_DEFAULT);
     } catch (...) {
         clearDesktopIcons();
     }
+    if (enumeration) enumeration->Release();
+    if (desktop) desktop->Release();
 }
 
 void placeAndShowWallpaper() noexcept;
@@ -305,10 +300,17 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
                     if (ListView_GetItem(g_state.iconView, &item) &&
                         item.lParam >= 0 &&
                         static_cast<size_t>(item.lParam) < g_state.icons.size()) {
-                        const std::wstring& path =
-                            g_state.icons[static_cast<size_t>(item.lParam)].path;
-                        ShellExecuteW(hwnd, L"open", path.c_str(), nullptr,
-                            nullptr, SW_SHOWNORMAL);
+                        const PIDLIST_ABSOLUTE pidl =
+                            g_state.icons[static_cast<size_t>(item.lParam)].pidl;
+                        if (pidl) {
+                            SHELLEXECUTEINFOW execute{};
+                            execute.cbSize = sizeof(execute);
+                            execute.fMask = SEE_MASK_IDLIST | SEE_MASK_FLAG_NO_UI;
+                            execute.lpVerb = L"open";
+                            execute.lpIDList = pidl;
+                            execute.nShow = SW_SHOWNORMAL;
+                            ShellExecuteExW(&execute);
+                        }
                     }
                 }
                 return 0;
@@ -330,9 +332,9 @@ LRESULT CALLBACK wallpaperProc(HWND hwnd, UINT message,
         g_state.visible = false;
         return 0;
     case WM_DESTROY:
+        clearDesktopIcons();
         g_state.window = nullptr;
         g_state.iconView = nullptr;
-        g_state.icons.clear();
         if (g_state.iconImages != nullptr) {
             ImageList_Destroy(g_state.iconImages);
             g_state.iconImages = nullptr;
@@ -364,32 +366,41 @@ bool createWallpaperWindow(HINSTANCE instance) noexcept
     INITCOMMONCONTROLSEX controls = {};
     controls.dwSize = sizeof(controls);
     controls.dwICC = ICC_LISTVIEW_CLASSES;
-    if (InitCommonControlsEx(&controls)) {
-        g_state.iconView = CreateWindowExW(0, WC_LISTVIEWW, nullptr,
-            WS_CHILD | WS_VISIBLE | LVS_ICON | LVS_AUTOARRANGE |
-            LVS_SINGLESEL | LVS_SHOWSELALWAYS,
-            0, 0, 1, 1, g_state.window, nullptr, instance, nullptr);
-        if (g_state.iconView != nullptr) {
-            const int iconWidth = std::max(24, GetSystemMetrics(SM_CXICON));
-            const int iconHeight = std::max(24, GetSystemMetrics(SM_CYICON));
-            g_state.iconImages = ImageList_Create(iconWidth, iconHeight,
-                ILC_COLOR32 | ILC_MASK, 16, 16);
-            if (g_state.iconImages != nullptr) {
-                ListView_SetImageList(g_state.iconView, g_state.iconImages,
-                    LVSIL_NORMAL);
-                ListView_SetBkColor(g_state.iconView, CLR_NONE);
-                ListView_SetTextBkColor(g_state.iconView, CLR_NONE);
-                ListView_SetTextColor(g_state.iconView, RGB(255, 255, 255));
-                ListView_SetExtendedListViewStyle(g_state.iconView,
-                    LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP |
-                    LVS_EX_TRANSPARENTBKGND | LVS_EX_TRANSPARENTSHADOWTEXT);
-                ListView_SetIconSpacing(g_state.iconView,
-                    iconWidth + 44, iconHeight + 58);
-            }
-        }
+    if (!InitCommonControlsEx(&controls)) {
+        DestroyWindow(g_state.window);
+        g_state.window = nullptr;
+        return false;
     }
+    g_state.iconView = CreateWindowExW(0, WC_LISTVIEWW, nullptr,
+        WS_CHILD | WS_VISIBLE | LVS_ICON | LVS_AUTOARRANGE |
+        LVS_SINGLESEL | LVS_SHOWSELALWAYS,
+        0, 0, 1, 1, g_state.window, nullptr, instance, nullptr);
+    if (g_state.iconView == nullptr) {
+        DestroyWindow(g_state.window);
+        g_state.window = nullptr;
+        return false;
+    }
+    const int iconWidth = std::max(24, GetSystemMetrics(SM_CXICON));
+    const int iconHeight = std::max(24, GetSystemMetrics(SM_CYICON));
+    g_state.iconImages = ImageList_Create(iconWidth, iconHeight,
+        ILC_COLOR32 | ILC_MASK, 16, 16);
+    if (g_state.iconImages == nullptr) {
+        DestroyWindow(g_state.window);
+        g_state.window = nullptr;
+        g_state.iconView = nullptr;
+        return false;
+    }
+    ListView_SetImageList(g_state.iconView, g_state.iconImages, LVSIL_NORMAL);
+    ListView_SetBkColor(g_state.iconView, CLR_NONE);
+    ListView_SetTextBkColor(g_state.iconView, CLR_NONE);
+    ListView_SetTextColor(g_state.iconView, RGB(255, 255, 255));
+    ListView_SetExtendedListViewStyle(g_state.iconView,
+        LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP |
+        LVS_EX_TRANSPARENTBKGND | LVS_EX_TRANSPARENTSHADOWTEXT);
+    ListView_SetIconSpacing(g_state.iconView, iconWidth + 44, iconHeight + 58);
+
     // Do not decode an image during controller startup. WIC loading runs on
-    // this dedicated thread after the window is created and signaled ready.
+    // this dedicated thread after the required icon list has been created.
     g_state.initSucceeded = true;
     return true;
 }
@@ -578,6 +589,11 @@ DWORD DesktopFallback::run() noexcept
                 break;
             }
             if (message.message == kShowFallback) {
+                // Re-enumerate on every recovery activation: the user may have
+                // added/removed shortcuts while the native desktop view was
+                // empty, and a controller that stayed resident would otherwise
+                // keep presenting its startup snapshot.
+                populateDesktopIcons();
                 placeAndShowWallpaper();
                 continue;
             }

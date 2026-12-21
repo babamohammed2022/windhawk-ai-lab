@@ -55,6 +55,10 @@ public:
                                        const std::wstring& expectedImagePath,
                                        uint32_t timeoutMs,
                                        std::wstring& error) = 0;
+    virtual bool waitForOwnedTaskbar(uint32_t pid, uint32_t timeoutMs,
+                                     std::wstring& error) = 0;
+    virtual bool setTaskbarVisibleForProcess(uint32_t pid, bool visible,
+                                             std::wstring& error) = 0;
     virtual bool isProcessAliveWithImage(uint32_t pid,
                                          const std::wstring& expectedImagePath) = 0;
     virtual bool fileExists(const std::wstring& path) = 0;
@@ -77,6 +81,10 @@ public:
     bool waitForShellOwnership(uint32_t pid,
                                const std::wstring& expectedImagePath,
                                uint32_t timeoutMs, std::wstring& error) override;
+    bool waitForOwnedTaskbar(uint32_t pid, uint32_t timeoutMs,
+                             std::wstring& error) override;
+    bool setTaskbarVisibleForProcess(uint32_t pid, bool visible,
+                                     std::wstring& error) override;
     bool isProcessAliveWithImage(uint32_t pid,
                                  const std::wstring& expectedImagePath) override;
     bool fileExists(const std::wstring& path) override;
@@ -96,6 +104,8 @@ public:
                   StatusCallback status = {});
 
     bool switchToExperimental(uint32_t* launchedPid = nullptr);
+    bool switchToHybrid(uint32_t* launchedPid = nullptr);
+    bool restoreHybrid(uint32_t experimentalPid);
     bool restoreNative(uint32_t* launchedPid = nullptr);
 
 private:

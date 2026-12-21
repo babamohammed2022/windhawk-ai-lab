@@ -695,19 +695,17 @@ DWORD WINAPI launchSndvolThread(void* context)
     return 0;
 }
 
-bool launchSndvolAtCursor()
+bool launchSndvolAt(POINT anchor)
 {
     static DWORD lastLaunchTick = 0;
     const DWORD now = GetTickCount();
     if (now - lastLaunchTick < 400) return true;
     lastLaunchTick = now;
 
-    auto* point = new (std::nothrow) POINT{};
+    if (anchor.x < -32768 || anchor.x > 32767 ||
+        anchor.y < -32768 || anchor.y > 32767) return false;
+    auto* point = new (std::nothrow) POINT(anchor);
     if (!point) return false;
-    if (!GetCursorPos(point)) {
-        delete point;
-        return false;
-    }
     HANDLE thread = CreateThread(nullptr, 0, launchSndvolThread, point, 0, nullptr);
     if (!thread) {
         delete point;
@@ -757,11 +755,14 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         if (wParam == kRefreshTimer) refresh(*state);
         return 0;
     case kTrayCallback: {
-        const UINT event = LOWORD(lParam);
-        const UINT id = HIWORD(lParam);
+        // NOTIFYICON_VERSION_4 packs the icon id and notification code into
+        // wParam; lParam carries signed screen coordinates. The legacy layout
+        // (id in wParam, event in lParam) silently anchors SndVol at nonsense.
+        const UINT id = LOWORD(wParam);
+        const UINT event = HIWORD(wParam);
         if (event == WM_LBUTTONUP || event == NIN_SELECT || event == NIN_KEYSELECT) {
             POINT point{};
-            const POINTS packed = MAKEPOINTS(wParam);
+            const POINTS packed = MAKEPOINTS(lParam);
             point.x = packed.x;
             point.y = packed.y;
             if (event == NIN_KEYSELECT || (point.x == -1 && point.y == -1)) {
@@ -772,7 +773,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             }
             if (point.x == -1 && point.y == -1) GetCursorPos(&point);
             if (id == kIconNetwork) launchCommand(L"ncpa.cpl");
-            else if (id == kIconVolume && !launchSndvolAtCursor())
+            else if (id == kIconVolume && !launchSndvolAt(point))
                 launchCommand(L"sndvol.exe");
             else if (id == kIconBattery) launchCommand(L"powercfg.cpl");
         }

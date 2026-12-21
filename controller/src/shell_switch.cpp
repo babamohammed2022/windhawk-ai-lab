@@ -15,6 +15,33 @@ namespace wrp81 {
 
 namespace {
 
+struct TaskbarSearch {
+    DWORD pid;
+    HWND result;
+};
+
+BOOL CALLBACK findTaskbarForPid(HWND window, LPARAM parameter)
+{
+    auto* search = reinterpret_cast<TaskbarSearch*>(parameter);
+    wchar_t className[64]{};
+    DWORD ownerPid = 0;
+    if (GetClassNameW(window, className, ARRAYSIZE(className)) > 0 &&
+        _wcsicmp(className, L"Shell_TrayWnd") == 0 &&
+        GetWindowThreadProcessId(window, &ownerPid) != 0 &&
+        ownerPid == search->pid) {
+        search->result = window;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+HWND taskbarForPid(DWORD pid)
+{
+    TaskbarSearch search{pid, nullptr};
+    EnumWindows(findTaskbarForPid, reinterpret_cast<LPARAM>(&search));
+    return search.result;
+}
+
 bool isVisibleWindow(HWND window)
 {
     if (window == nullptr || !IsWindow(window) || !IsWindowVisible(window)) {
@@ -340,6 +367,37 @@ bool WinShellSystem::waitForShellOwnership(uint32_t pid,
     return false;
 }
 
+bool WinShellSystem::waitForOwnedTaskbar(uint32_t pid, uint32_t timeoutMs,
+                                                std::wstring& error)
+{
+    const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+    do {
+        HWND taskbar = taskbarForPid(pid);
+        if (isVisibleWindow(taskbar)) return true;
+        if (GetTickCount64() >= deadline) break;
+        Sleep(100);
+    } while (true);
+    error = L"Timed out waiting for a visible Shell_TrayWnd owned by PID " +
+            std::to_wstring(pid);
+    return false;
+}
+
+bool WinShellSystem::setTaskbarVisibleForProcess(uint32_t pid, bool visible,
+                                                  std::wstring& error)
+{
+    HWND taskbar = taskbarForPid(pid);
+    if (!taskbar || !IsWindow(taskbar)) {
+        error = L"No Shell_TrayWnd belongs to PID " + std::to_wstring(pid);
+        return false;
+    }
+    ShowWindow(taskbar, visible ? SW_SHOW : SW_HIDE);
+    if (visible && !IsWindowVisible(taskbar)) {
+        error = L"Native taskbar could not be made visible";
+        return false;
+    }
+    return true;
+}
+
 bool WinShellSystem::isProcessAliveWithImage(uint32_t pid,
                                              const std::wstring& expectedImagePath)
 {
@@ -582,6 +640,107 @@ bool ShellSwitcher::switchToExperimental(uint32_t* launchedPid)
 
     fallbackToNative();
     return false;
+}
+
+bool ShellSwitcher::switchToHybrid(uint32_t* launchedPid)
+{
+    if (launchedPid) *launchedPid = 0;
+    if (!system_.fileExists(nativeExplorerPath_) ||
+        !system_.fileExists(experimentalExplorerPath_)) {
+        setStatus(L"Hybrid mode requires both native and Explorer81 binaries");
+        return false;
+    }
+    ShellProcessInfo native;
+    std::wstring error;
+    if (!system_.resolveCurrentShell(native, error) ||
+        !samePath(native.imagePath, nativeExplorerPath_)) {
+        logger_.error(L"Hybrid mode requires native Explorer to own the shell: " + error);
+        setStatus(L"Hybrid mode aborted: native Windows desktop is not active");
+        return false;
+    }
+    const ShellReadiness before = system_.probeReadiness();
+    if (!before.desktopIcons) {
+        logger_.warn(L"Hybrid mode: native desktop view is not visible before launch");
+    }
+
+    uint32_t experimentalPid = 0;
+    if (!system_.launchProcess(experimentalExplorerPath_,
+            parentPath(experimentalExplorerPath_), experimentalPid, error)) {
+        logger_.error(L"Hybrid Explorer81 launch failed: " + error);
+        return false;
+    }
+    logger_.info(L"Hybrid mode launched Explorer81 PID " +
+                 std::to_wstring(experimentalPid) + L" while retaining native desktop PID " +
+                 std::to_wstring(native.pid));
+    if (!system_.waitForOwnedTaskbar(experimentalPid, kOwnershipWaitMs, error)) {
+        std::wstring stopError;
+        system_.terminateVerifiedProcess(experimentalPid, experimentalExplorerPath_, stopError);
+        logger_.error(L"Hybrid mode failed to find Explorer81 taskbar: " + error);
+        setStatus(L"Hybrid startup failed; native desktop and taskbar retained");
+        return false;
+    }
+    ShellProcessInfo ownerAfterLaunch;
+    if (!system_.resolveCurrentShell(ownerAfterLaunch, error) ||
+        ownerAfterLaunch.pid != native.pid ||
+        !samePath(ownerAfterLaunch.imagePath, nativeExplorerPath_)) {
+        std::wstring stopError;
+        system_.terminateVerifiedProcess(experimentalPid, experimentalExplorerPath_, stopError);
+        logger_.error(L"Hybrid mode rejected: Explorer81 changed native shell ownership");
+        setStatus(L"Hybrid mode aborted; native Windows shell was preserved");
+        return false;
+    }
+    if (!system_.setTaskbarVisibleForProcess(native.pid, false, error)) {
+        std::wstring stopError;
+        system_.terminateVerifiedProcess(experimentalPid, experimentalExplorerPath_, stopError);
+        logger_.error(L"Hybrid mode could not hide native taskbar: " + error);
+        setStatus(L"Hybrid startup failed; native taskbar remains active");
+        return false;
+    }
+    const ShellReadiness after = system_.probeReadiness();
+    if (!after.desktopIcons) {
+        std::wstring showError, stopError;
+        system_.setTaskbarVisibleForProcess(native.pid, true, showError);
+        system_.terminateVerifiedProcess(experimentalPid, experimentalExplorerPath_, stopError);
+        logger_.error(L"Hybrid mode aborted: native desktop view disappeared after Explorer81 launch");
+        setStatus(L"Hybrid mode aborted; restored native taskbar");
+        return false;
+    }
+    if (launchedPid) *launchedPid = experimentalPid;
+    logger_.info(L"Hybrid mode active: native desktop retained, Explorer81 taskbar shown");
+    setStatus(L"Native Windows desktop with Explorer81 taskbar active");
+    return true;
+}
+
+bool ShellSwitcher::restoreHybrid(uint32_t experimentalPid)
+{
+    ShellProcessInfo native;
+    std::wstring error;
+    if (!system_.resolveCurrentShell(native, error) ||
+        !samePath(native.imagePath, nativeExplorerPath_)) {
+        logger_.error(L"Hybrid restore cannot verify native desktop owner: " + error);
+        setStatus(L"Restore failed: native desktop owner is not verified");
+        return false;
+    }
+    if (experimentalPid &&
+        system_.isProcessAliveWithImage(experimentalPid, experimentalExplorerPath_)) {
+        if (!system_.setTaskbarVisibleForProcess(experimentalPid, false, error))
+            logger_.warn(L"Hybrid restore: could not hide Explorer81 taskbar: " + error);
+        if (!system_.terminateVerifiedProcess(experimentalPid,
+                experimentalExplorerPath_, error)) {
+            logger_.error(L"Hybrid restore: could not stop verified Explorer81: " + error);
+            return false;
+        }
+    } else {
+        logger_.warn(L"Hybrid restore: Explorer81 PID is absent or no longer verified");
+    }
+    if (!system_.setTaskbarVisibleForProcess(native.pid, true, error)) {
+        logger_.error(L"Hybrid restore could not show native taskbar: " + error);
+        setStatus(L"Restore failed: could not restore native taskbar");
+        return false;
+    }
+    setStatus(L"Native Windows desktop and taskbar restored");
+    logger_.info(L"Hybrid mode restored: native desktop and native taskbar visible");
+    return true;
 }
 
 bool ShellSwitcher::restoreNative(uint32_t* launchedPid)

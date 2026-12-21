@@ -58,6 +58,7 @@ struct DoneResult {
     Action action = Action::None;
     bool ok = false;
     bool cacheVerified = false;
+    uint32_t hybridExplorerPid = 0;
     std::wstring message;
 };
 
@@ -84,6 +85,15 @@ public:
         cancel_.store(true);
         if (worker_.joinable()) {
             worker_.join();
+        }
+        if (hybridExplorerPid_ != 0) {
+            WinShellSystem system;
+            ShellSwitcher switcher(system, logger_, nativeExplorerPath(),
+                experimentalExplorerPath());
+            if (!switcher.restoreHybrid(hybridExplorerPid_)) {
+                logger_.error(L"Controller shutdown could not fully restore "
+                              L"the native taskbar");
+            }
         }
         uninstallCrashLogger();
         releaseGdi();
@@ -493,11 +503,38 @@ private:
         if (monitorSystem_.resolveCurrentShell(owner, error) &&
             samePath(owner.imagePath, nativeExplorerPath())) {
             desktopFallback_.hide();
+            if (hybridExplorerPid_ != 0 &&
+                !monitorSystem_.isProcessAliveWithImage(hybridExplorerPid_,
+                    experimentalExplorerPath())) {
+                std::wstring trayError;
+                if (monitorSystem_.setTaskbarVisibleForProcess(owner.pid, true,
+                                                               trayError)) {
+                    logger_.warn(L"Hybrid Explorer81 exited; native taskbar was "
+                                 L"automatically restored");
+                    hybridExplorerPid_ = 0;
+                    experimentalActive_ = false;
+                    systemTrayIcons_.stop();
+                    updateButtons();
+                } else {
+                    logger_.error(L"Hybrid recovery could not restore native "
+                                  L"taskbar: " + trayError);
+                }
+            }
         }
     }
 
     void handleShellMonitorStatus(const std::wstring& text)
     {
+        // In hybrid mode the native Explorer intentionally owns the desktop;
+        // generic readiness probes must not mistake its icon count for an
+        // Explorer81 desktop failure and cover it with the recovery layer.
+        if (hybridExplorerPid_ != 0 &&
+            (text.rfind(L"SHELL_READY", 0) == 0 ||
+             text.rfind(L"SHELL_DESKTOP_", 0) == 0 ||
+             text.rfind(L"SHELL_PARTIAL_INIT", 0) == 0)) {
+            logger_.info(L"Hybrid mode ignored desktop readiness status: " + text);
+            return;
+        }
         const auto startsWith = [&text](const wchar_t* prefix) {
             const std::wstring value(prefix);
             return text.size() >= value.size() &&
@@ -822,8 +859,9 @@ private:
             system, logger_, nativePath, experimentalPath,
             [this](const std::wstring& text) { postStatus(text); });
         uint32_t experimentalPid = 0;
-        const bool switched = switcher.switchToExperimental(&experimentalPid);
+        const bool switched = switcher.switchToHybrid(&experimentalPid);
         result.ok = switched;
+        if (switched) result.hybridExplorerPid = experimentalPid;
         if (switched) {
             if (experimentalPid != 0) {
                 std::wstring monitorError;
@@ -839,8 +877,8 @@ private:
                              L"reported success without a shell PID");
             }
             result.message =
-                L"Experimental Explorer 8.1 active (Alpha 2, non-final). Keep "
-                L"this controller open; Restore Native Explorer is available.";
+                L"Hybrid mode active: native Windows desktop with Explorer81 taskbar. "
+                L"Keep this controller open to restore the native taskbar.";
             logger_.info(L"Use experimental Explorer: switch succeeded");
             return;
         }
@@ -865,7 +903,9 @@ private:
         ShellSwitcher switcher(
             system, logger_, nativeExplorerPath(), experimentalExplorerPath(),
             [this](const std::wstring& text) { postStatus(text); });
-        const bool restored = switcher.restoreNative();
+        const bool restored = hybridExplorerPid_ != 0
+            ? switcher.restoreHybrid(hybridExplorerPid_)
+            : switcher.restoreNative();
         result.ok = restored;
         if (restored) {
             result.message = L"Native Windows Explorer active.";
@@ -892,6 +932,7 @@ private:
         } else if (result.action == Action::UseExperimental) {
             cacheVerified_ = result.cacheVerified;
             experimentalActive_ = result.ok;
+            hybridExplorerPid_ = result.ok ? result.hybridExplorerPid : 0;
             if (result.ok) {
                 std::wstring trayError;
                 if (systemTrayIcons_.start(trayError)) {
@@ -906,6 +947,7 @@ private:
         } else if (result.action == Action::RestoreNative) {
             if (result.ok) {
                 experimentalActive_ = false;
+                hybridExplorerPid_ = 0;
                 shellFailureAlertShown_ = false;
                 desktopFallback_.hide();
                 systemTrayIcons_.stop();
@@ -1004,6 +1046,7 @@ private:
 
     bool cacheVerified_ = false;
     bool experimentalActive_ = false;
+    uint32_t hybridExplorerPid_ = 0;
     bool shellFailureAlertShown_ = false;
     bool busy_ = false;
     bool pendingRestore_ = false;
